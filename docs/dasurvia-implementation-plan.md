@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Revision | r3, 2026-12-31: all questions answered except the spending limit, build order changed, visit length made variable, rooms made flexible. r2 and r1, same day: earlier drafts |
-| Builds on | [dasurvia_draft_master_plan.md](dasurvia_draft_master_plan.md), unchanged. This plan reviews it (§3) and turns it into vertical slices (§9 to §12) |
+| Revision | r4, 2026-12-31: the draft master plan merged into this file. r3, same day: all questions answered except the spending limit, build order changed, visit length made variable, rooms made flexible |
+| Replaces | The draft master plan of 2026-12-22, called "the draft" below. It was rebuilt from planning notes of 30 November to 5 December 2026. The old file is in Git: `git show 49ce504:docs/dasurvia_draft_master_plan.md` |
 | Method | `greenfield-software-engineering-playbook.md` v1.3, Phase 1 (planning with research). IDs follow its glossary |
 | Status | **READY_FOR_REVIEW. Implementation is not authorized.** Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 |
 | Evidence | Public documentation and registries, checked 2026-12-31 (§16). The booking table and tenant isolation rules were run on a throwaway Postgres (§7.4). No application code exists yet |
 
-**Where to look.** The phases at a glance: §1. Your decisions: §2. Gaps in the master plan: §3. The first card to build: §9.1. What can wait: §12.
+**Where to look.** The phases at a glance: §1. Your decisions: §2. What changed from the draft, and why: §3. What the product is not: §4.5. The first card to build: §9.1. What can wait: §12.
 
 ---
 
@@ -35,10 +35,10 @@
 | **7. Management** | Payments, HMO tracking, session records, reports | US-032 to US-036 | deferred further |
 | **8. Expansion** | Inventory, integrations, marketplace | none yet | deferred until there is a reason |
 
-**The three biggest changes from the master plan:**
+**Three choices shape the order:**
 
-1. **Going online moves up to right after the happy path,** ahead of the admin screens. It waits for a spending limit, and Phase 3 can go ahead without it. §8.6 lists the delivery work that costs nothing.
-2. **The first slice is split into two cards,** with seed data standing in for the rest. "Tenant, staff, practitioner, service and appointment" is too much for one reviewable change.
+1. **Going online comes right after the happy path,** ahead of the admin screens. It waits for a spending limit, and Phase 3 can go ahead without it. §8.6 lists the delivery work that costs nothing.
+2. **The first slice is two cards,** with seed data standing in for the rest. "Tenant, staff, practitioner, service and appointment" is too much for one reviewable change.
 3. **Rules that protect data come first; screens to manage data come later.** Tenant isolation and double-booking protection are in US-001. Admin screens wait until Phase 3, and seed data stands in for them until then.
 
 ---
@@ -74,9 +74,9 @@ An unanswered question keeps its default as `PROPOSED`. It is not treated as a y
 
 ---
 
-## 3. Review of the master plan
+## 3. What changed from the draft
 
-The direction is sound: modular monolith, scheduling first, no EMR, synthetic data, Container Apps before Kubernetes. The gaps below are what stood between it and buildable work.
+The draft's direction stands: modular monolith, scheduling first, no EMR, synthetic data, Container Apps before Kubernetes. The gaps below are what stood between it and buildable work. Where the draft and this plan differed, this plan was kept, because it is newer and holds your answers (§2.1).
 
 **Weight:** **High** changes the design or order. **Medium** needs a rule or a card. **Low** is worth recording.
 
@@ -99,7 +99,7 @@ The direction is sound: modular monolith, scheduling first, no EMR, synthetic da
 | ID | Gap | Weight | How this plan handles it |
 |---|---|---|---|
 | GAP-10 | Therapists may treat several clients at once | High | Settled: one at a time (CLR-02) |
-| GAP-11 | Therapy usually runs as a **series** of visits. The master plan has packages but no repeat booking | High | "Book next visit" in US-006, full series in US-024 |
+| GAP-11 | Therapy usually runs as a **series** of visits. The draft has packages but no repeat booking | High | "Book next visit" in US-006, full series in US-024 |
 | GAP-12 | Walk-ins are not mentioned | Medium | BR-05 lets staff book for now or earlier today. Queue in US-028 |
 | GAP-13 | Unclear which statuses hold the time slot. Does a no-show free it? | High | BR-04 and the state diagram (§6.4) |
 | GAP-14 | Nothing on what happens to bookings when hours change, or when a therapist takes leave or resigns | High | BR-10, BR-11 |
@@ -143,7 +143,7 @@ The direction is sound: modular monolith, scheduling first, no EMR, synthetic da
 
 | ID | Gap | Weight | How this plan handles it |
 |---|---|---|---|
-| GAP-38 | The plan assumed a private repository, where GitHub withholds approvals, CodeQL and secret scanning | High | Settled: the repository is public (CLR-03) |
+| GAP-38 | The draft assumed a private repository, where GitHub withholds approvals, CodeQL and secret scanning | High | Settled: the repository is public (CLR-03) |
 | GAP-39 | Scanners are attack targets too. Trivy's GitHub Action was hijacked in March 2026 through its version tags (EVD-11) | High | Pin every action to a full commit SHA |
 | GAP-40 | Ingress NGINX, the usual choice for Kubernetes, lost upstream maintenance in March 2026, and Azure's managed version lost support after November 2026 (EVD-12) | High | Gateway API in Phase 5 |
 | GAP-41 | Rollback is planned for the app but not for the database | High | Old and new versions must both work with the schema (§8.4) |
@@ -155,6 +155,16 @@ The direction is sound: modular monolith, scheduling first, no EMR, synthetic da
 | GAP-47 | No recovery targets | Medium | NFR-06, US-019 |
 | GAP-48 | AI writes the code and could also approve it | Medium | §14 |
 | GAP-51 | No licence, and no rule for what may go into a public repository | Medium | Settled: README notice (CLR-14) and §13.1 |
+
+### 3.6 Other differences
+
+| The draft said | Now |
+|---|---|
+| Priorities P0 to P3 | Phases. P0 is Phases 1 to 3, P1 is Phase 6, P2 is Phase 7 and P3 is Phase 8. Phases 4 and 5 are the delivery showcase |
+| Health, errors, speed and deployment status can be seen as part of the MVP | The basics come with US-003. The dashboard and alerts come after the MVP, in US-018 |
+| Azure Service Bus or RabbitMQ | No broker at first, and RabbitMQ is not used (DEC-09) |
+| Zustand as needed | Dropped until something needs it (§7.7) |
+| Loki or a managed alternative for logs | No card uses Loki. Choose where AKS logs go when US-023 starts |
 
 ---
 
@@ -211,6 +221,33 @@ flowchart TD
     L --> M[Offer to book the next visit]
     M --> E
 ```
+
+### 4.5 What it is not
+
+| Not included | Why, or what would change it |
+|---|---|
+| Medical records (EMR), hospital systems (HIS), diagnosis or prescriptions | It's a scheduling and operations product. US-035 comes closest, and needs an explicit decision |
+| Real client data, employer material or proprietary code | §13.1. Real client data also needs everything in §13.4 |
+| Live payments or HMO claims processing | Too much risk for a demo. US-032 and US-034 only keep records |
+| Microservices | DEC-01 |
+| Claims of medical, privacy or security compliance | Having a tool or a control doesn't prove compliance |
+
+### 4.6 Name, market and place in the portfolio
+
+- **Name:** Dasurvia, from "Dasurv + Via", a pathway to deserved care. It was first called CareOS. Kept in CLR-12, but not yet checked (GAP-09).
+- **Tagline (proposed):** Care worth your time.
+- **Description (proposed):** Simplifying appointment scheduling and day-to-day operations for healthcare and wellness providers.
+- **Possible product names later:** Dasurvia Book, Clinic, Care, Queue, Pay, Insights, Connect and Wellness. These are brand ideas, not planned apps.
+- **First market:** a physical therapy clinic with several practitioners, types of visit and rooms, and possibly several branches.
+- **Later markets:** rehabilitation and wellness centers, occupational therapy, massage, and other businesses that work by appointment.
+- **Learning goal:** hands-on practice for the Azure certifications AZ-104 and AZ-400.
+
+| | TropaTyme | Dasurvia |
+|---|---|---|
+| Domain | Shared expenses, group finances and settling up | Clinic scheduling and operations |
+| Main emphasis | Product design and correct money rules | Cloud, delivery, security and reliability |
+| What it demonstrates | Business rules, user experience, API and data design | Infrastructure as code, deployment, monitoring and recovery |
+| Public story | Demo and engineering case study | Demo and operations case study |
 
 ---
 
@@ -542,7 +579,7 @@ Latest releases read from npm, Maven Central, GitHub and nodejs.org on 2026-12-3
 | Migrations | Flyway, version managed by Boot | 13.15.0 | |
 | Page | React 19, TypeScript, Vite 8 | 19.3.1, 8.4.6 | Node 26 LTS, build only |
 | Page libraries | React Router, TanStack Query, Tailwind CSS 4, shadcn/ui | 8.5.5, 5.109.0, 4.3.5 | React Hook Form and Zod arrive in US-004. **Zustand dropped** until something needs it |
-| Tests | JUnit, Testcontainers 2, Vitest, Playwright, k6 | Testcontainers 2.0.5, Vitest 5.1.2, Playwright 1.66.1 | |
+| Tests | JUnit, Testcontainers 2, Vitest, Playwright, k6 | Testcontainers 2.0.5, Vitest 5.1.2, Playwright 1.66.1 | React Testing Library with Vitest, for page components |
 | Local sign-in | Keycloak 26 | 26.8.4 | |
 | Infrastructure | Terraform with `azurerm` 5 | 1.17.3 | `azurerm` 5.0.0 appears in the provider's current docs |
 | Kubernetes | Helm 4, Argo CD 3.6 | 4.3.3, 3.6.7 | Argo CD has used Helm 4 since 3.5 |
@@ -915,10 +952,11 @@ These cards replace seed data with screens. Apart from the dependencies listed, 
 
 > **Milestone M3, REL-001: the MVP.** Before publishing:
 > - All tests pass, on the live site if US-003 is done.
+> - If US-003 is done, Application Insights shows the live site's health, errors and speed.
 > - Anyone can run the demo from the README. A short recording stands in for the live site until then.
 > - Three people have tried the happy path (OBJ-01).
 > - The name has been checked.
-> - The first case study is written: what it is, the diagram, the booking race and its fix, and the pipeline.
+> - The first case study is written: what it is, the diagram, the booking race and its fix, and the pipeline (§11.3).
 
 ### 10.4 Order of the MVP cards (DGM-07, proposed)
 
@@ -965,7 +1003,7 @@ Each card ends in something you can **demonstrate**, not in an installed tool. W
 #### US-018: Know it's broken before a visitor says so
 
 - **Size** M. **Depends on** US-008 locally, US-003 for the live site. **Covers** REQ-18, NFR-08.
-- **Slice:** one dashboard with traffic, errors, speed, database load and bookings per hour. An outside check opens the site on a schedule. Alerts reach your phone or email. Runbooks for the three likeliest failures.
+- **Slice:** one dashboard with traffic, errors, speed, database load and bookings per hour. An outside check opens the site on a schedule. Alerts reach your phone or email, with thresholds set after measuring normal behaviour. Runbooks for the three likeliest failures.
 - **Accept when:** (1) I stop the database on purpose, and an alert arrives within the agreed time. (2) from the alert I can find the failing request's trace. (3) "slot taken" counts as normal, not as an error. (4) no telemetry holds client details. (5) the scheduled check's effect on running hours is measured, because it wakes the app.
 
 #### US-019: Recover from lost data
@@ -1007,6 +1045,18 @@ Container Apps already runs the product well. This phase exists **to learn and t
 
 > **Milestone M5.** Case study part two: the same app on two platforms, with an honest comparison of effort, cost and benefit.
 
+### 11.3 The case study
+
+It grows with each release, and leads with evidence of delivery and recovery, not with a list of tools.
+
+| Release | What it adds |
+|---|---|
+| REL-001 | Screenshots, the demo with made-up data, architecture diagrams, short extracts from decision records, the booking race and its fix, a walk through the pipeline |
+| REL-002 | The deployment diagram, Terraform examples, dashboards, test results, and the rollback and restore timings |
+| M5 | Helm and Argo CD examples, and the comparison of the two platforms |
+
+Every part says what was given up and why. Claim only what was actually run, and say where it ran (§8.6).
+
 ---
 
 ## 12. Phases 6 to 8: deferred on purpose
@@ -1034,7 +1084,7 @@ None of this is needed for the MVP or the delivery showcase. It's ordered by how
 | **US-032** Record a payment | Mark a visit as paid, and how. Print an acknowledgement | Records only, no money movement. Official receipts have tax rules: **To verify** |
 | **US-033** Discounts | Senior citizen, PWD and promo | Legal rules: **To verify**. TropaTyme's plan already covers the arithmetic |
 | **US-034** HMO tracking | Approval number, approved sessions, and how many are left | Tracking only. No claims processing |
-| **US-035** Session records | A practitioner's note per visit | **Highest privacy risk in this plan.** It moves toward the EMR you ruled out. Needs its own access rules, read history and an explicit decision to widen scope |
+| **US-035** Session records | A practitioner's note per visit | **Highest privacy risk in this plan.** It moves toward the EMR ruled out in §4.5. Needs its own access rules, read history and an explicit decision to widen scope |
 | **US-036** Reports | Visits, no-show rate and use of time, per branch | Needs enough data to mean something. Read-only queries first, no separate analytics system |
 
 ### 12.3 Phase 8: Expansion
@@ -1114,7 +1164,8 @@ This plan stops at made-up data. If CLR-01 ever changes, **all** of these come f
 4. **Never weaken a test to make it pass.**
 5. **New packages need a reason,** and a check that they exist and are maintained.
 6. **The agent doesn't get** cloud credentials, `terraform apply` or the right to push, unless you grant it for a named step.
-7. **Update this plan in the same change** when a card teaches something new.
+7. **Update this plan in the same change** when a card teaches something new. It's the only plan, so don't start a second one.
+8. **Match the model to the work.** Use a stronger model for architecture, security and risky changes, and a cheaper one for small, well-defined cards.
 
 **Which file to use when**
 
@@ -1151,7 +1202,7 @@ This plan stops at made-up data. If CLR-01 ever changes, **all** of these come f
 
 ### 15.2 Simulated panel review
 
-I reviewed this draft from several seats using `software-team-panel-prompt.md`. These are ways of looking, not real people, and I also wrote the plan. Get a fresh session or a person to challenge it before US-001.
+I reviewed this plan from several seats using `software-team-panel-prompt.md`. These are ways of looking, not real people, and I also wrote the plan. Get a fresh session or a person to challenge it before US-001.
 
 | Seat | What it raised | Result |
 |---|---|---|
