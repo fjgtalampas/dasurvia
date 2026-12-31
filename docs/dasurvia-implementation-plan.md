@@ -2,13 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Revision | r4, 2026-12-31: the draft master plan merged into this file. r3, same day: all questions answered except the spending limit, build order changed, visit length made variable, rooms made flexible |
+| Revision | r5, 2026-12-31: your answers to the r4 review, that review's findings and a second review's findings merged in (§2.3, §3.7). r4, same day: the draft master plan merged into this file. r3, same day: all questions answered except the spending limit, build order changed, visit length made variable, rooms made flexible |
 | Replaces | The draft master plan of 2026-12-22, called "the draft" below. It was rebuilt from planning notes of 30 November to 5 December 2026. The old file is in Git: `git show 49ce504:docs/dasurvia_draft_master_plan.md` |
+| Review of r4 | `dasurvia-implementation-plan-review.md`, kept as a record. **Where it and this plan differ, follow this plan** |
 | Method | `greenfield-software-engineering-playbook.md` v1.3, Phase 1 (planning with research). IDs follow its glossary |
-| Status | **READY_FOR_REVIEW. Implementation is not authorized.** Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 |
-| Evidence | Public documentation and registries, checked 2026-12-31 (§16). The booking table and tenant isolation rules were run on a throwaway Postgres (§7.4). No application code exists yet |
+| Status | **READY_FOR_REVIEW. Implementation is not authorized.** Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 and §2.3 |
+| Evidence | Public documentation and registries, checked 2026-12-31 (§16). The booking table and tenant isolation rules were run on a throwaway Postgres, for r5 on version 18.7 (§7.4). No application code exists yet |
 
-**Where to look.** The phases at a glance: §1. Your decisions: §2. What changed from the draft, and why: §3. What the product is not: §4.5. The first card to build: §9.1. What can wait: §12.
+**Where to look.** The phases at a glance: §1. Your decisions: §2. What changed from the draft, and why: §3. What r5 changed: §3.7. What the product is not: §4.5. The first card to build: §9.1. What can wait: §12.
 
 ---
 
@@ -72,6 +73,25 @@
 
 An unanswered question keeps its default as `PROPOSED`. It is not treated as a yes.
 
+### 2.3 Answered after the r4 review
+
+D1 to D10 are the IDs used in the review file. D11 and D12 came from the second review.
+
+| ID | Topic | Your answer, 2026-12-31 | Where it lives now |
+|---|---|---|---|
+| D1 | Visits past midnight | **No.** A visit stays within one day at the branch | BR-15 |
+| D2 | Start times | **On the hour or half hour,** walk-ins included | BR-13, BR-16 |
+| D3 | Separate actual start and end times | **Not necessarily.** Left out of the MVP. The history already shows when staff pressed each button, which isn't proof of treatment time | §6.3 |
+| D4 | Unfinished form after a session ends | **Restore it only for the same person and clinic** | US-002 |
+| D5 | No-shows | **Staff mark them by hand.** Nothing is automatic. The check-in window proposed with D5 is replaced by D12 | BR-08 |
+| D6 | Rooms with fixed equipment | **Say which rooms suit which service.** No separate equipment list | BR-18 |
+| D7 | Clinic without an admin | **Every active clinic needs one.** A new clinic stays pending until its first admin accepts. Exceptional recovery needs a verified operator | BR-19, INV-08, US-012, US-013 |
+| D8 | Safety in the first live release | **Yes:** failed-migration recovery, previous-version check and a basic backup check | US-003 |
+| D9 | Demo data | **Generated names and controlled sample contacts.** Access ends at 24 hours | US-016 |
+| D10 | Azure spending | **None for now** | CLR-04, US-003 |
+| D11 | Can staff record a visit late? | **Yes, for up to 7 days,** marked as late in the history | BR-17, US-006 |
+| D12 | When can a client be checked in? | **Any time on the day of the visit,** so a walk-in never waits for a window to open | BR-08, US-006 |
+
 ---
 
 ## 3. What changed from the draft
@@ -108,7 +128,7 @@ The draft's direction stands: modular monolith, scheduling first, no EMR, synthe
 | GAP-17 | Children and clients with a companion need a second contact | Medium | Deferred to US-029. Adds one table |
 | GAP-18 | Doctor's prescription. RA 5680 section 12 mentions practice "without the prescription of a duly registered physician" (EVD-13) | Medium | **To verify** with a professional. A "referral on file" field can come with US-035. The app must not claim to check this |
 | GAP-19 | Holidays, which in the Philippines are partly proclaimed each year | Low | Admin enters closures by hand (US-010) |
-| GAP-20 | Clean-up time between clients | Low | Deferred. Staff can add the minutes to the visit's length |
+| GAP-20 | Clean-up time between clients | Low | Deferred. Staff can add the minutes to the visit's length, and half-hour starts often leave a gap (BR-16) |
 | GAP-49 | Visit length depends on the procedures, not only on the service | High | BR-03. Staff set the length when booking |
 | GAP-50 | "Room" may mean a real room or a cubicle | Medium | BR-14 |
 
@@ -165,6 +185,29 @@ The draft's direction stands: modular monolith, scheduling first, no EMR, synthe
 | Azure Service Bus or RabbitMQ | No broker at first, and RabbitMQ is not used (DEC-09) |
 | Zustand as needed | Dropped until something needs it (§7.7) |
 | Loki or a managed alternative for logs | No card uses Loki. Choose where AKS logs go when US-023 starts |
+
+### 3.7 Added in r5
+
+From the review of r4 and a second review after it. **Tested** means it was reproduced on PostgreSQL 18.7 (§7.4).
+
+| ID | Gap | Weight | How this plan handles it |
+|---|---|---|---|
+| GAP-52 | Row security also blocks the table owner, so a migration can change nothing and report no error. **Tested** | High | DEC-11, four database roles. TC-22 |
+| GAP-53 | Two identical requests at the same moment: the second gets an error although the booking worked. **Tested** | High | New booking sequence (§7.3) |
+| GAP-54 | A forgotten clinic setting looks like an empty day. **Tested** | High | INV-13: it raises an error |
+| GAP-55 | Finding a person's clinics, and opening an invite link, happen before any clinic is known | High | The three lookups in §7.4 |
+| GAP-56 | A visit nobody recorded could only become a no-show or cancelled the next day | High | BR-17 |
+| GAP-57 | An admin change and a booking at the same moment could both succeed | High | INV-14 |
+| GAP-58 | Only booking was safe to retry. Registering a client or moving a visit wasn't | Medium | INV-06, §7.5 |
+| GAP-59 | A day board that refreshes itself could keep a shared computer signed in and the app awake | Medium | US-002, US-015, §8.5 |
+| GAP-60 | No screen linked a login to a practitioner | Medium | US-012 |
+| GAP-61 | Changes to roles, access and setup left no history | Medium | INV-12 |
+| GAP-62 | US-003 came before any way to create a clinic or members online, and had no plan for signing in automatically | High | US-003 |
+| GAP-63 | The "starting up" message was served by the container that was asleep | Low | A launch page hosted elsewhere, US-003 |
+| GAP-64 | A form or list left on a shared computer could show the next person someone's details | High | US-002, §13.1 |
+| GAP-65 | Going online didn't require the whole happy path | Medium | §10.4 |
+| GAP-66 | Deployment safety arrived after the first deployment | High | US-003, TC-10 |
+| GAP-67 | A restore could bring back expired demo clinics, old sessions and removed access | Medium | US-016, US-019 |
 
 ---
 
@@ -263,7 +306,7 @@ flowchart TD
 | REQ-04 | The app runs at a public address and deploys automatically | US-003 |
 | REQ-05 | Staff register, find and edit clients | US-004 |
 | REQ-06 | Staff see open times from hours, the visit's length and bookings | US-005 |
-| REQ-07 | Staff check in, complete or mark a no-show, and can undo a mistake | US-006 |
+| REQ-07 | Staff check in, complete or mark a no-show, also up to 7 days late. A check-in or no-show can be undone | US-006 |
 | REQ-08 | Staff move an appointment, change its length, or cancel it | US-007 |
 | REQ-09 | Practitioners see and complete their own appointments | US-008 |
 | REQ-10 | Admins manage services and practitioners | US-009 |
@@ -271,7 +314,7 @@ flowchart TD
 | REQ-12 | A room or cubicle can't be booked twice for the same time | US-011 |
 | REQ-13 | Admins invite staff, change roles and remove access | US-012 |
 | REQ-14 | An operator creates a clinic, and its admin adds branches | US-013 |
-| REQ-15 | Staff see who changed an appointment, and when | US-014, recorded from US-001 |
+| REQ-15 | Staff see who changed an appointment, and when. Changes to access and setup are recorded too | US-014, recorded from US-001 |
 | REQ-16 | A visitor tries the app in a private, temporary clinic | US-016 |
 | REQ-17 | Releases can be promoted, verified and rolled back | US-017 |
 | REQ-18 | Problems raise an alert, and data can be restored | US-018, US-019 |
@@ -284,16 +327,21 @@ flowchart TD
 | BR-02 | An appointment includes its start and excludes its end, so 9:00–10:00 and 10:00–11:00 don't conflict |
 | BR-03 | Each service has a usual length. Staff can change it for each visit, from 5 minutes to 8 hours in 5-minute steps, because it depends on the procedures needed. The chosen length is saved with the appointment, so changing the service later doesn't affect it |
 | BR-04 | `BOOKED`, `CHECKED_IN` and `COMPLETED` hold the time. `CANCELLED` and `NO_SHOW` free it |
-| BR-05 | Staff can book from the start of the branch's current day, which covers walk-ins, up to 12 months ahead |
+| BR-05 | Staff can book from the start of the branch's current day, which covers walk-ins, up to and including the same date 12 months ahead. If that date doesn't exist, the last day of that month counts. BR-17 covers earlier days |
 | BR-06 | Booking outside working hours needs a clear confirmation, and the history records it. **Nobody can override a double booking** |
 | BR-07 | Cancelling needs a reason from a short list: client asked, clinic closed, practitioner away, booked by mistake, other |
-| BR-08 | Check-in only on the day of the appointment. No-show only after the start time. Complete only after check-in |
-| BR-09 | Only `BOOKED` appointments can move. The length can also change after check-in, when a visit needs longer. Both are refused if they run into another booking. The appointment keeps its identity and history |
-| BR-10 | Practitioners, services and rooms are deactivated, never deleted. Deactivation is refused while future bookings exist, and the screen lists them |
+| BR-08 | Check-in at any time on the day of the appointment. No-show only after the start time, and only when staff mark it: the clock alone never changes a status or frees a slot. Complete only after check-in. BR-17 covers late entries |
+| BR-09 | Only `BOOKED` appointments can move. The length can also change after check-in, when a visit needs longer. Both are refused if they run into another booking, and need BR-06's confirmation if they run past working hours. Later visits never shift by themselves. The appointment keeps its identity and history |
+| BR-10 | Practitioners, services and rooms are deactivated, never deleted. Deactivation is refused while future bookings exist, and the screen lists them. A booking made at the same moment can't slip through (INV-14) |
 | BR-11 | Changing hours or adding time off never cancels a booking. The screen lists the affected appointments for staff to handle |
 | BR-12 | Registering a client with the same mobile number or the same name shows a warning, and staff may continue |
-| BR-13 | Open times are offered every 15 minutes from opening time, for the length staff chose |
+| BR-13 | Open times are offered at each `:00` and `:30` where the whole visit fits, for the length staff chose |
 | BR-14 | A room is anything a clinic books as one unit: a real room, a cubicle or a bed. Each has a name and a type, and takes one appointment at a time. If a room is split into cubicles, list the cubicles and not the room |
+| BR-15 | A visit starts and ends within one day at the branch. Ending exactly at midnight is allowed |
+| BR-16 | Every visit starts on the hour or half hour, branch time, walk-ins included. For a client who arrives at 9:07, staff choose 9:00 if the whole visit fits, or the next open time. The length keeps its 5-minute steps, so a 45-minute visit at 9:30 ends at 10:15, and that practitioner's next start is 10:30 |
+| BR-17 | **Recording late.** For 7 days after a visit's day, admins and front desk can still check it in, complete it, or add a visit that was never entered. The screen asks for confirmation and the history marks it as late. Double booking is still refused. Visits from earlier days that are still `BOOKED` or `CHECKED_IN` are listed as unresolved |
+| BR-18 | A service needs one room or none. If it needs one, the admin chooses which rooms suit it. The room must belong to the visit's branch. If the chosen one is taken, the app tries another that suits. A move checks again. When a service's needs change, existing visits are listed for review, not changed |
+| BR-19 | A new clinic is `PENDING_SETUP` until its first admin accepts, then `ACTIVE`. Nobody can book in a pending clinic. An expired first invitation is replaced for the same clinic |
 
 | ID | Invariant: always true | Enforced by |
 |---|---|---|
@@ -302,12 +350,15 @@ flowchart TD
 | INV-03 | The same for a client | Database exclusion constraint |
 | INV-04 | The same for a room or cubicle (from US-011) | Database exclusion constraint |
 | INV-05 | Every change to an appointment writes one history record in the same transaction | Application service, checked by TC-06 |
-| INV-06 | Repeating a request never creates a second appointment | Unique request key |
+| INV-06 | Repeating a request never creates a second appointment or client, and never applies a change twice | Unique request key, with a fingerprint of the request (§7.5) |
 | INV-07 | Status follows the allowed changes only (§6.4) | Domain code |
-| INV-08 | A clinic always has an active admin | Application service, with the clinic row locked |
+| INV-08 | An active clinic always has an active admin. A pending invitation doesn't count | Application service, with the clinic row locked |
 | INV-09 | A demo visitor can only reach their own temporary clinic | Application service |
 | INV-10 | The app's database user can't change tables or bypass row security | Database roles, checked by TC-03 |
 | INV-11 | The image that goes live is byte-for-byte the one that was tested | Deployment by digest |
+| INV-12 | Every change to roles, access, services, practitioners, hours or rooms, and every operator command, writes one history record in the same transaction | Application service, checked by TC-06 |
+| INV-13 | Clinic data is never read or written without a clinic set. The app raises an error instead of showing an empty result | One transaction wrapper, checked by TC-23 |
+| INV-14 | A booking and an admin change that contradict each other can't both succeed, whichever comes first | Both lock the same row and check again after locking. TC-15 |
 
 A freelance therapist who works at two clinics is two separate records. The clinics can't see each other's bookings, so the app doesn't detect that overlap. This is deliberate: warning about it would reveal one clinic's schedule to another.
 
@@ -316,7 +367,7 @@ A freelance therapist who works at two clinics is two separate records. The clin
 | ID | Quality | Target | Checked by |
 |---|---|---|---|
 | NFR-01 | Speed | 95% of bookings and day views answered by the server within 500 ms, with 20 staff working at once | US-020 |
-| NFR-02 | Waking from idle | Measure in US-003, then set a target. The page shows a "starting up" message meanwhile | US-003 |
+| NFR-02 | Waking from idle | Measure in US-003, then set a target. A launch page hosted outside the app shows "starting up" meanwhile, because a sleeping app can't | US-003 |
 | NFR-03 | Accessibility | WCAG 2.2 AA on the happy path. Booking works by keyboard alone, and colour is never the only signal | Automated check plus a manual pass for each card |
 | NFR-04 | Screens | Works from 375 px wide. Designed for a front desk computer. Current Chrome, Edge, Firefox and Safari | Playwright |
 | NFR-05 | Language | English. Text kept in one place so Filipino can be added. 12-hour time, dates such as "Mon, 4 Jan 2027" | Review |
@@ -361,18 +412,22 @@ erDiagram
     PRACTITIONER ||--o{ APPOINTMENT : treats
     SERVICE ||--o{ APPOINTMENT : "is booked as"
     ROOM |o--o{ APPOINTMENT : "may use"
-    APPOINTMENT ||--o{ AUDIT_EVENT : records
+    SERVICE }o--o{ ROOM : "can use"
+    ORGANIZATION ||--o{ INVITATION : sends
+    ORGANIZATION ||--o{ AUDIT_EVENT : records
+    APPOINTMENT |o--o{ AUDIT_EVENT : "is recorded in"
 ```
 
-Each table is created by the first card that needs it, not up front. Every table except `app_user` and the sign-in session tables carries `organization_id` (in `organization` it is the row's own ID).
+Each table is created by the first card that needs it, not up front. Every table except `app_user` and the sign-in session tables carries `organization_id` (in `organization` it is the row's own ID). `app_user` holds names and emails from every clinic, so the app reads it only through the current clinic's members, or for the signed-in person.
 
 ### 6.3 Data notes
 
 | Data | Notes |
 |---|---|
 | Client | Full name (required), mobile number (stored as `+63…`), optional email. **Not collected:** birth date, address, diagnosis, photo, ID numbers |
-| Appointment | Keeps the service name as it was when booked, and its own length |
-| Audit event | Who, when, what action, and old and new times or status. For client edits it records which fields changed, not the values |
+| Clinic | Its status (BR-19), and an expiry time if it's a demo |
+| Appointment | Keeps the service name as it was when booked, and its own length. Holds planned times only (D3) |
+| Audit event | Who, when, what action, and old and new times or status. For client edits it records which fields changed, not the values. Also whether it was entered late, and the request key. "Who" can be a member, an operator or a scheduled job. The app can add records but never change or delete them |
 | IDs | UUIDv7 made by the app, so they can't be guessed in sequence. Access never depends on an ID being secret |
 
 ### 6.4 Appointment status (DGM-03, proposed)
@@ -380,16 +435,18 @@ Each table is created by the first card that needs it, not up front. Every table
 ```mermaid
 stateDiagram-v2
     [*] --> BOOKED
-    BOOKED --> CHECKED_IN: check in, same day
+    BOOKED --> CHECKED_IN: check in, same day or late
     BOOKED --> CANCELLED: cancel with reason
     BOOKED --> NO_SHOW: after start time
     CHECKED_IN --> COMPLETED: complete
     CHECKED_IN --> CANCELLED: client leaves before treatment
-    CHECKED_IN --> BOOKED: undo, same day
-    NO_SHOW --> BOOKED: undo, same day
+    CHECKED_IN --> BOOKED: undo, same day or late
+    NO_SHOW --> BOOKED: undo, same day or late
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
+
+"Late" means within the 7 days of BR-17. `COMPLETED` and `CANCELLED` are final: a visit cancelled by mistake is booked again.
 
 Undoing a no-show can fail, because the freed time may already be booked. The user then gets the normal "time is taken" message.
 
@@ -403,7 +460,7 @@ Undoing a no-show can fail, because the freed time may already be booked. The us
 |---|---|---|---|
 | DEC-01 | **Modular monolith** with Spring Modulith. Four modules at first: `identity`, `clinic`, `clients`, `scheduling`. A small `audit` module is shared | One deployable, with boundaries checked by a test. A worker can be split out in US-025 | Microservices: no need for them |
 | DEC-02 | **PostgreSQL 18**, Flyway migrations, JPA for ordinary records, SQL for open times and booking | JPA suits simple records. Booking needs exact control of locks | PostgreSQL 19: preview on Azure |
-| DEC-03 | **Shared tables with row-level security.** Every tenant table has `organization_id` and a policy. The setting is made once per transaction, in one place | Two independent barriers. A forgotten filter returns nothing instead of another clinic's data | A schema or database per clinic: many more migrations and connections. Application filters alone: one mistake leaks data |
+| DEC-03 | **Shared tables with row-level security.** Every tenant table has `organization_id` and a policy. The setting is made once per transaction, in one place, and a missing setting is an error (INV-13) | Two independent barriers. A forgotten filter returns nothing instead of another clinic's data | A schema or database per clinic: many more migrations and connections. Application filters alone: one mistake leaks data |
 | DEC-04 | **The database refuses double bookings** with an exclusion constraint. The app locks the practitioner row first | Tested in §7.4. The constraint guarantees it, and the lock keeps it fast | Checking first and then inserting: it failed in all 100 test rounds |
 | DEC-05 | **One container** serves the web page and the API from one address | No CORS, one thing to deploy and roll back | Separate web hosting: revisit if the page needs its own release schedule |
 | DEC-06 | **Tokens stay on the server.** The browser holds only a secure session cookie (the "backend for frontend" pattern). Sessions are stored in PostgreSQL | RFC 10017 ranks this pattern as the most secure of its three (EVD-09). Stored sessions survive restarts and sleeping | Tokens in the browser: easier to steal |
@@ -411,8 +468,9 @@ Undoing a no-show can fail, because the freed time may already be booked. The us
 | DEC-08 | **Azure Container Apps first, AKS in Phase 5** | Small, can sleep when idle, and enough for the MVP | AKS from the start: cost and effort before there's anything to run |
 | DEC-09 | **No message broker until US-025.** Then an outbox table plus a worker, with Azure Service Bus only if it earns its place | The MVP has no background work that needs one | RabbitMQ: one more thing to run |
 | DEC-10 | **OpenTelemetry everywhere, one backend per environment:** a local Grafana container, Application Insights on Container Apps, Prometheus and Grafana on AKS | The code stays the same while the backend changes | Running both stacks at once |
+| DEC-11 | **A separate database role for each job:** migrations, app, operator and cleanup (§7.4) | Row security is forced on the table owner too. Migrations need to get past it, and the app never may. Tested | One owner role for everything: migrations silently change nothing. Letting the app bypass row security: one mistake leaks data |
 
-These are easy to change later: DEC-05, DEC-08, DEC-09, DEC-10. These are hard to change after US-002: DEC-02, DEC-03, DEC-07.
+These are easy to change later: DEC-05, DEC-08, DEC-09, DEC-10. These are hard to change after US-002: DEC-02, DEC-03, DEC-07, DEC-11.
 
 ### 7.2 Context and containers (DGM-04, proposed)
 
@@ -434,7 +492,7 @@ flowchart LR
     end
     SEC -->|OIDC| IDP[Entra External ID, or Keycloak locally]
     MOD -->|limited database user| DB
-    JOB -->|schema owner| DB
+    JOB -->|a separate role per job| DB
     APP -->|managed identity| KV
     APP -->|OpenTelemetry| AI
 ```
@@ -449,22 +507,30 @@ sequenceDiagram
     participant D as PostgreSQL
     F->>W: Book 9:00 with Ana
     W->>A: POST appointment, with request key
-    A->>A: Signed in? Member of this clinic? Allowed role?
+    A->>D: Signed in? Find this person's clinics
     alt Not a member of this clinic
         A-->>W: 404
-    else Allowed
-        A->>D: Begin, set the clinic for this transaction
-        A->>D: Look up request key
-        alt Already saved earlier
-            D-->>A: Existing appointment
+    else Member
+        A->>D: Begin, set the clinic, check membership and role
+        A->>D: Lock practitioner, then client
+        A->>D: Look up request key, after locking
+        alt Key found, same request
+            D-->>A: Existing appointment, as it is now
             A-->>W: 200, same appointment
+        else Key found, different details
+            A-->>W: 422 key_reused
         else New request
-            A->>D: Lock practitioner, then client
+            A->>D: Check practitioner, service and client are still valid
             A->>D: Insert appointment
             alt Time already taken
                 D-->>A: 23P01
+                A->>D: Roll back
                 A-->>W: 409 slot_taken
-                W-->>F: That time was just taken. Here are open times.
+                W-->>F: That time was just taken. Choose another.
+            else Key saved by another request meanwhile
+                D-->>A: 23505 on the request key
+                A->>D: Roll back, then read it in a new transaction
+                A-->>W: 200 same appointment, or 422
             else Time is free
                 A->>D: Insert history record, commit
                 A-->>W: 201
@@ -474,11 +540,13 @@ sequenceDiagram
     end
 ```
 
-If the answer is lost on the way back, the page sends the same request key again and gets the same appointment.
+If the answer is lost on the way back, the page sends the same request key again and gets the same appointment. If that appointment has since been moved or cancelled, the answer shows it as it is now. A retry never creates it again and adds no history record.
+
+**After any database error, the transaction is finished.** PostgreSQL refuses every later statement in it (`25P02`). So each retry or second look starts a new transaction, sets the clinic again, and sits outside the method that failed.
 
 ### 7.4 The booking table, tested
 
-This DDL ran unchanged on PostgreSQL 19 (PGlite, in a browser). Azure's list for PostgreSQL 18 includes `btree_gist` (EVD-07). Repeat the tests on 18 in US-001. US-001 also adds the `service` reference and the saved service name.
+This DDL ran unchanged on PostgreSQL 18.7, and earlier on 19 (PGlite, in a browser). Azure's list for PostgreSQL 18 includes `btree_gist` (EVD-07). US-001 turns these tests into automated ones, and adds the `service` reference, the saved service name and the request fingerprint.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -532,14 +600,50 @@ CREATE POLICY tenant_isolation ON appointment
 | Same race, constraint only | Always exactly one booking. But 19 of 2,000 requests failed as **deadlocks** (`40P01`), and the slowest took **19 seconds** |
 | Same race, practitioner row locked first, plus the constraint | Always exactly one booking, no deadlocks, slowest 6 ms |
 
-The three race tests ran on PostgreSQL 16.2, with a simplified table that needed no extension. Locking the client row as well was not tested.
+The three race tests above ran on PostgreSQL 16.2, with a simplified table that needed no extension.
+
+**Added for r5, on PostgreSQL 18.7 with the full table:**
+
+| Test | Result |
+|---|---|
+| 20 identical requests, 100 rounds, key checked only **before** locking (r4's sequence) | One booking each time, but the other **19 of 20 got an error** (`23505`) |
+| The same, key checked **after** locking | One booking, and the other 19 got it back |
+| Same key, but different practitioner and client | 100 of 2,000 requests still got `23505`, so the app must handle that error too |
+| 20 different requests for one slot, locking practitioner and client. Also two practitioners and one client | Always exactly one booking. No deadlocks in 4,000 requests |
+| Table owner updates or deletes 500 existing bookings, with row security forced | **0 rows changed, and no error** |
+| Table owner adds seed rows | Refused, `42501` |
+| Clinic set outside a transaction, then a query | 0 rows, and no error |
+| Row lock (`FOR UPDATE`) by a user without `UPDATE` permission | Refused, `42501` |
+| The role design below: migrations, clinic lookup, history and cleanup | Worked as described |
+| An ordinary view, once its owner can bypass row security | **Showed every clinic's rows.** With `security_invoker = true`, only the current clinic's |
+| Searching names with a trigram index, 80,000 clients | The index was ignored under row security |
+
+**Database roles (DEC-11, proposed):**
+
+| Role | Used by | May do | Bypasses row security? |
+|---|---|---|---|
+| Migrator | The migration job and seed data. Owns the tables | Change the schema and fill in data | Yes |
+| App | The running app | Read and change rows of the clinic that is set. Add history, never change or delete it | **Never** |
+| Operator | Operator commands | Create a clinic and its first invitation. No access to clients or appointments | No |
+| Cleanup | The job that removes expired demos | Delete rows of expired demo clinics, limited by a policy | No |
+
+The app never holds another role's password, on your computer either.
+
+**Lookups that happen before a clinic is known.** There are three, and no others:
+
+1. **My clinics.** Sets the signed-in user but no clinic, and returns only that person's memberships and clinics. Its policies work **only while no clinic is set**. PostgreSQL joins policies with OR, so otherwise a person's role in clinic 2 could be read while working in clinic 1.
+2. **Invite link.** The link holds the clinic's ID and a random token. The app sets that clinic, then looks for the token's hash and nothing else.
+3. **Starting a demo.** Creates a new clinic and sets it.
 
 **What this means for the code:**
 
-- Lock in a fixed order: practitioner, client, then room. When moving a booking between two practitioners, lock both in ID order.
-- Treat `40P01` as "try once more", then as a conflict. Never show it as a server error.
+- One wrapper starts every clinic transaction: it sets the clinic, checks membership, and raises an error if no clinic is set. Turn off Spring's `open-in-view`, which allows reads after the transaction has ended.
+- Every view uses `security_invoker = true`. Functions don't run with their owner's rights.
+- A migration that changes data checks how many rows it changed.
+- Lock in a fixed order: practitioner, client, then room. When moving a booking between two practitioners, lock both in ID order. Admin changes lock the same rows, and both sides check again after locking (INV-14).
+- Treat `40P01` as "try once more in a new transaction", then as a conflict. Never show it as a server error.
 - PostgreSQL 18's shorter `WITHOUT OVERLAPS` syntax can't be used here, because it doesn't accept the `WHERE` part (EVD-06).
-- Uniqueness and foreign key checks ignore row security (EVD-06), so every such constraint must include `organization_id`. Otherwise an error could reveal another clinic's data.
+- Uniqueness and foreign key checks ignore row security (EVD-06), so every such constraint on clinic data must include `organization_id`. Otherwise an error could reveal another clinic's data.
 - **If CLR-02 ever changes,** add a `lane` number to the practitioner constraint. A therapist who takes three clients at once has lanes 1 to 3.
 
 ### 7.5 API conventions
@@ -548,12 +652,13 @@ The three race tests ran on PostgreSQL 16.2, with a simplified table that needed
 |---|---|
 | Address | `/api/v1/orgs/{slug}/…`. The clinic is always visible in the address, so two tabs can show two clinics |
 | Not your clinic | `404`, the same as if it didn't exist. A wrong role inside your own clinic gets `403` |
-| Errors | RFC 9457 problem details with a stable `code`: `slot_taken`, `client_busy`, `room_taken`, `outside_hours`, `invalid_transition`, `stale_version`, `validation_failed` |
+| Errors | RFC 9457 problem details with a stable `code`: `slot_taken`, `client_busy`, `room_taken`, `outside_hours`, `invalid_transition`, `stale_version`, `key_reused`, `validation_failed` |
 | Editing | The page sends `If-Match` with the version it read. If someone else changed the record first: `412 stale_version` |
-| Retrying | `Idempotency-Key` header on booking |
+| Retrying | `Idempotency-Key` header on every request that creates or changes something. The app saves a fingerprint of the sender and details. The same key and details return the first result. The same key with other details gets `422 key_reused`. Bookings and clients keep the key on their own row. A change to an existing appointment keeps it on its history record, and the key is checked before `If-Match`, so retrying a move that worked isn't reported as someone else's change |
 | Status changes | One endpoint per action, such as `POST …/appointments/{id}/check-in`. There is no "set status" endpoint |
 | Contract | An OpenAPI file in the repository. The page's types are generated from it, and CI fails if it and the code disagree |
 | Lists | A day view is naturally limited. Client search returns 20 at a time |
+| Caching | Answers with clinic data are sent with `Cache-Control: no-store` |
 
 ### 7.6 Who may do what (MVP)
 
@@ -562,6 +667,7 @@ The three race tests ran on PostgreSQL 16.2, with a simplified table that needed
 | See a branch's day | Yes | Yes | Own appointments only |
 | Book, move, cancel, check in, mark no-show | Yes | Yes | No |
 | Complete | Yes | Yes | Own appointments only |
+| Record a visit late (BR-17) | Yes | Yes | No |
 | Register, find and edit clients | Yes | Yes | No. Sees the name on their own appointments |
 | See an appointment's history | Yes | Yes | No |
 | Manage services, hours, rooms, branches, staff | Yes | No | No |
@@ -574,7 +680,7 @@ Latest releases read from npm, Maven Central, GitHub and nodejs.org on 2026-12-3
 |---|---|---|---|
 | Language | Java 25 LTS | not checked | Long-term support release |
 | Framework | Spring Boot 4.2 | 4.2.1 | Free support to Dec 2027. Support for 4.0 ended 31 Dec 2026 (EVD-02) |
-| Modules | Spring Modulith 2.2 | 2.2.0 | Reported to be built against Boot 4.2 (EVD-04) |
+| Modules | Spring Modulith 2.2 | 2.2.0 | Built against Boot 4.2 (EVD-04) |
 | Database | PostgreSQL 18 | 18.7 | 19 is out, but preview on Azure |
 | Migrations | Flyway, version managed by Boot | 13.15.0 | |
 | Page | React 19, TypeScript, Vite 8 | 19.3.1, 8.4.6 | Node 26 LTS, build only |
@@ -617,15 +723,28 @@ Folders appear when a card needs them.
 |---|---|---|---|
 | TC-01 | The happy path works in a browser | Playwright, extended by each Phase 2 card | US-001 |
 | TC-02 | Simultaneous bookings leave exactly one | 20 threads against real PostgreSQL. No server errors allowed | US-001 |
-| TC-03 | Clinics can't reach each other. (a) Every endpoint is called with another clinic's IDs and returns 404. (b) A catalogue query fails if any table with `organization_id` lacks a forced policy. (c) The app's database user can't bypass row security | Integration tests. (a) reads the list of endpoints, so new ones are covered automatically | US-001 for (b) and (c), US-002 for (a) |
+| TC-03 | Clinics can't reach each other. (a) Every endpoint is called with another clinic's IDs and returns 404. (b) A catalogue query fails if any table with `organization_id` lacks a forced policy, or any view lacks `security_invoker`. (c) The app's database user can't bypass row security | Integration tests. (a) reads the list of endpoints, so new ones are covered automatically | US-001 for (b) and (c), US-002 for (a) |
 | TC-04 | Open times are right | Hand-worked examples plus random schedules checked against the rules | US-005 |
 | TC-05 | Status changes follow §6.4 | A test for every pair of statuses, allowed and not | US-006 |
-| TC-06 | Every change writes one history record | Integration | US-001 |
+| TC-06 | Every change writes one history record, and a retry adds none | Integration | US-001, admin changes from US-009 |
 | TC-07 | Each role can do only what §7.6 allows | One test per cell in the table | US-002, grows |
 | TC-08 | Modules respect their boundaries | Spring Modulith check | US-001 |
 | TC-09 | The page is accessible | Automated check in Playwright, plus a keyboard pass by hand | US-001 |
-| TC-10 | Yesterday's app works with today's schema | Run the previous image's smoke tests on the new schema | US-017 |
+| TC-10 | Yesterday's app works with today's schema | Run the previous image's smoke tests on the new schema | US-003 |
 | TC-11 | It holds up under load | k6 | US-020 |
+| TC-12 | Retries are safe | 20 identical requests at once. Same key with other details. Answer lost after saving. Retry after a move or cancellation | US-001, US-004 and US-007 for their own requests |
+| TC-13 | The clinic setting never leaks between requests | One database connection reused across two clinics, after success, error and rollback, with a person who belongs to both | US-001, US-002 |
+| TC-14 | Dates and lengths at the edges | `:00` and `:30` starts, midnight, 29 February, exactly 12 months, a branch in a zone with daylight saving | US-001 |
+| TC-15 | A booking and an admin change at the same moment | Deactivating a practitioner, service or room, or changing who performs what, against a booking. Both orders | US-009, US-011 |
+| TC-16 | Rooms suit the service | Two bookings after the last suitable room, a move, a change of needs | US-011 |
+| TC-17 | Invitations and the last admin | Expired, reused, cancelled, and two people accepting at once | US-012 |
+| TC-18 | A shared computer shows nothing from the last person | Playwright: sign out, change user, Back button, several tabs, idle day board | US-002, US-015 |
+| TC-19 | A failed migration can be recovered | Break one on purpose and follow the runbook | US-003 |
+| TC-20 | Demo clinics expire | Controllable clock, job stopped, and after a restore | US-016, US-019 |
+| TC-21 | An outage leaves no half-saved work | Stop the database or sign-in service mid-task | US-018 |
+| TC-22 | Migrations work on real rows | Run every migration against a database that already holds two clinics, and compare row counts | US-001 |
+| TC-23 | A missing clinic setting is an error | Call the data layer without it, and expect a failure, not an empty list | US-001 |
+| TC-24 | Late entries follow BR-17 | Day 7 and day 8, a taken slot, and the late mark in the history | US-006 |
 
 Rules: tests use a controllable clock. Tests use real PostgreSQL, never an in-memory substitute. A flaky test is fixed or removed within a week, never retried until it passes.
 
@@ -678,6 +797,12 @@ flowchart TD
 
 **Database changes** run as a separate job before the new version starts, using a database user the app doesn't have. A change that removes or renames something takes two releases: add the new form, then remove the old one after nothing uses it. That's what makes rolling back the app safe. It doesn't undo data changes; that needs a restore (US-019).
 
+**From US-003 on:**
+
+- Every change to the schema or a business rule says whether the previous version can still write valid data. A new required rule, such as rooms in US-011, is the usual trap.
+- Deployments and migrations run one at a time, in merge order.
+- The new revision is tested through a revision label, whose address stays the same and is registered with the sign-in service (EVD-18).
+
 ### 8.5 Cost
 
 Facts checked 2026-12-31 (EVD-08). I didn't find current prices, so **no peso estimate is given**. Get one from the Azure calculator before US-003.
@@ -691,6 +816,7 @@ Facts checked 2026-12-31 (EVD-08). I didn't find current prices, so **no peso es
 | AKS | The management layer is free | The machines are billed. **Destroy after each session** |
 | Logs | Varies by feature | Set a daily limit |
 
+- **An open day board can keep the app awake.** At about 100 free hours a month, one tab left open could use them up in just over four days. US-015 pauses it.
 - **A budget is not a limit.** Azure checks budgets about once a day and only sends alerts.
 - **Put the 12-month date in your calendar** on the day the account is created.
 - **Don't create the Azure account before US-003.** The free 12 months start with it.
@@ -722,7 +848,7 @@ Sizes are relative: S, M or L.
 
 *As front desk staff, I want to book a client at a time and see it in the day's list, so that nobody is booked twice.*
 
-**Size** L, because it sets up the project. **Depends on** nothing open. **Covers** REQ-01, REQ-02, INV-01 (database part), INV-02, INV-03, INV-05, INV-06, INV-10.
+**Size** L, because it sets up the project. **Depends on** nothing open. **Covers** REQ-01, REQ-02, INV-01 (database part), INV-02, INV-03, INV-05, INV-06 (booking), INV-10, INV-13.
 
 **Seed data:** two made-up clinics. Each has one branch, two practitioners, two services and five clients.
 
@@ -740,15 +866,17 @@ Sizes are relative: S, M or L.
 └──────────────────────────────────────────────────────────┘
 ```
 
+**Four checkpoints.** Still one card, with a pause to review after each: (1) project and pipeline, (2) database, roles and race tests, (3) booking API, (4) page and browser tests.
+
 **Work inside this card**
 
 - [ ] **Project:** Maven wrapper, Spring Boot app, Vite app built into it, `compose.yaml`, README, `CLAUDE.md`, a health endpoint, and the US-001 rows of the pipeline in §8.3. Keep the README's licence notice (CLR-14).
-- [ ] **Data:** migrations for organization, branch, practitioner, service, client, appointment and audit event. Two database users: one owns the tables, the other runs the app. Row security on every clinic table.
-- [ ] **Rules:** `scheduling` module with BR-01 to BR-05 and the lock order from §7.4. The clinic is set once, when a transaction begins.
+- [ ] **Data:** migrations for organization, branch, practitioner, service, client, appointment and audit event. The migrator and app roles from §7.4. Row security on every clinic table. The app can add history records but not change or delete them.
+- [ ] **Rules:** `scheduling` module with BR-01 to BR-05, BR-15 and BR-16, the sequence in §7.3 and the lock order in §7.4. The transaction wrapper that sets the clinic (INV-13).
 - [ ] **API:** `GET …/appointments?branch=&date=`, `POST …/appointments`, and one endpoint for the form's choices.
 - [ ] **Page:** day list, previous and next day, booking form. States for loading, empty, error and time taken.
 - [ ] **Temporary sign-in:** a fixed local user for clinic 1. The app listens on `127.0.0.1` only. US-002 deletes it (DEBT-01).
-- [ ] **Tests:** TC-01, TC-02, TC-03 (b) and (c), TC-06, TC-08, TC-09.
+- [ ] **Tests:** TC-01, TC-02, TC-03 (b) and (c), TC-06, TC-08, TC-09, TC-12, TC-13, TC-14, TC-22, TC-23.
 
 **Accept when**
 
@@ -757,10 +885,12 @@ Sizes are relative: S, M or L.
 3. Given the same booking, when I book Ana at 10:00, then it's accepted.
 4. Given a client is booked at 9:00 with Ana, when I book them at 9:30 with Ben, then it's refused.
 5. When 20 requests for one slot arrive together, then exactly one succeeds and the other 19 get `409`. None get `500`.
-6. When a request is sent twice with the same key, then one appointment exists and both answers show it.
-7. When a query runs with no clinic set, then it returns nothing.
-8. Every booking has one history record.
+6. When 20 identical requests with the same key arrive together, then one appointment exists and all 20 answers show it. The same key with other details gets `422`.
+7. When a query runs with no clinic set, then the database returns nothing and the app raises an error. It never shows an empty day.
+8. Every booking has one history record. A retry adds none, and the app's database user can't change or delete history.
 9. The form works with the keyboard alone at 375 px and 1280 px.
+10. When I choose 9:07, or a visit that would pass midnight, then it's refused with a clear message. The form offers only `:00` and `:30`.
+11. When a migration runs on a database that already holds bookings, then it changes the rows it should.
 
 **Left for later:** real sign-in, new clients, suggested times, changing or cancelling.
 
@@ -776,12 +906,13 @@ Sizes are relative: S, M or L.
 
 - [ ] **Local sign-in:** Keycloak in `compose.yaml` with sample users: front desk at clinic 1, front desk at clinic 2, and one person who belongs to both.
 - [ ] **Data:** `app_user` (identified by issuer and subject, never by email), `member` with a role, and session tables.
-- [ ] **Finding my clinics:** this lookup runs before any clinic is chosen, so the normal policy would return nothing. `member` gets a second, read-only policy for the signed-in user's own rows. Without it, the shortcut is to bypass row security, which breaks INV-10.
+- [ ] **Finding my clinics:** this lookup runs before any clinic is chosen, so the normal policy would return nothing. `member` and `organization` get a second, read-only policy for the signed-in user's own clinics, which works only while no clinic is set (§7.4). Without it, the shortcut is to bypass row security, which breaks INV-10.
 - [ ] **Rules:** membership and role are read on **every** request, so removing someone works at once. Remove the temporary user.
-- [ ] **Session:** cookie that is `Secure`, `HttpOnly` and `SameSite`, with a `__Host-` name. CSRF protection. Proposed limits: 30 minutes idle, 12 hours in total.
-- [ ] **Page:** sign in, sign out, clinic switcher for people with more than one, "you don't belong to a clinic yet" page, and a session-ended message that doesn't lose the form.
+- [ ] **Session:** cookie that is `Secure`, `HttpOnly` and `SameSite`, with a `__Host-` name. CSRF protection. Proposed limits: 30 minutes idle, 12 hours in total. **Only a person's own actions count as activity.** Automatic refreshes don't extend the session.
+- [ ] **Page:** sign in, sign out, clinic switcher for people with more than one, "you don't belong to a clinic yet" page, and a session-ended message.
+- [ ] **Shared computer (D4):** an unfinished form comes back only after the same person signs in to the same clinic and access is checked again. If that can't be done safely, drop it. Signing out or changing user clears the form and all loaded data, in every open tab. Loaded data is kept per user and clinic.
 - [ ] **Security notes:** a one-page threat review of sign-in, sessions and clinic separation.
-- [ ] **Tests:** TC-03 (a), TC-07, CSRF, expired session.
+- [ ] **Tests:** TC-03 (a), TC-07, TC-13, TC-18, CSRF, expired session.
 
 **Accept when**
 
@@ -791,6 +922,9 @@ Sizes are relative: S, M or L.
 4. Given my access is removed while I'm signed in, when I make my next request, then it's refused.
 5. When I sign out, then the old cookie no longer works.
 6. When a request arrives without CSRF protection, then it's refused.
+7. Given my session ended mid-form, when I sign in again, then the form is back. When someone else signs in, then it's gone, and the Back button shows nothing of mine.
+8. Given my role differs between two clinics, then each clinic uses only its own role.
+9. When a page only refreshes itself for 30 minutes, then the session still ends.
 
 **Left for later:** inviting staff (US-012), other roles' screens, the cloud sign-in service.
 
@@ -809,25 +943,25 @@ These cards are complete enough to order and size. Write out the full checklist 
 #### US-004: Register a client and find them again
 
 - **Size** M. **Depends on** US-002. **Covers** REQ-05, BR-12.
-- **Data and rules:** contact fields, mobile numbers stored in one format, duplicate warning, and a search index for names.
+- **Data and rules:** contact fields, mobile numbers stored in one format, duplicate warning, and name search that ignores case and accents. Row security ignores a trigram index (§7.4), so index by clinic first and measure before adding more.
 - **API and page:** register, edit and search. Search is a POST, so names never appear in web addresses or logs. A client can be registered from inside the booking form.
-- **Accept when:** (1) a new client can be registered and booked without leaving the form. (2) `0917…` and `+63917…` count as the same number. (3) a likely duplicate shows a warning, and I can continue. (4) typing part of a name finds the client. (5) clinic 2's clients never appear.
+- **Accept when:** (1) a new client can be registered and booked without leaving the form. (2) `0917…` and `+63917…` count as the same number. (3) a likely duplicate shows a warning, and I can continue. (4) typing part of a name finds the client, and "pena" finds "Peña". (5) clinic 2's clients never appear. (6) a double click or retry registers one client. (7) if registering works but the time was just taken, the client is kept and stays selected.
 - **Left out:** merging, deleting, imports, second contact, notes.
 
 #### US-005: Pick from open times
 
-- **Size** M. **Depends on** US-001, CLR-10. **Covers** REQ-06, BR-06, BR-13.
+- **Size** M. **Depends on** US-001, CLR-10. **Covers** REQ-06, BR-06, BR-13, BR-16.
 - **Data and rules:** weekly hours per practitioner and branch, seeded until US-010. Open times are hours minus bookings, where the whole visit must fit.
 - **API and page:** choose service, length, practitioner (or "anyone") and day, then tap a time. Changing the length refreshes the times. If the time was just taken, the list refreshes.
-- **Accept when:** (1) hours of 9–12 with a booking at 10–11 offer a 60-minute visit at 9:00 and 11:00 only. (2) a 90-minute visit that day has no open time, and the page says so. (3) "anyone" shows who is free. (4) booking outside hours asks me to confirm, and the history records it. (5) times are right when my computer is in another time zone. (6) TC-04 passes.
+- **Accept when:** (1) hours of 9–12 with a booking at 10–11 offer a 60-minute visit at 9:00 and 11:00 only. With opening at 8:45, the first time is 9:00. (2) a 90-minute visit that day has no open time, and the page says so. (3) "anyone" shows who is free. (4) booking outside hours asks me to confirm, and the history records it. (5) times are right when my computer is in another time zone. (6) TC-04 passes.
 - **Left out:** lunch breaks and closures (US-010), rooms, clean-up time, "next available" across days.
 
 #### US-006: Check in, complete, or mark a no-show
 
-- **Size** M. **Depends on** US-001. **Covers** REQ-07, BR-04, BR-08, INV-07.
-- **Rules:** the status diagram in §6.4, including undo.
-- **API and page:** one button for the next likely step, others in a menu. After completing, **Book next visit** opens the form with client, service and practitioner filled in, one week ahead.
-- **Accept when:** (1) a client can go from booked to checked in to completed. (2) buttons that aren't allowed don't appear, and calling them directly gets `409`. (3) a no-show frees the time. (4) undoing a no-show whose time is now taken is refused with a clear message. (5) two people acting on the same appointment get one success and one "this changed, here's the latest". (6) TC-05 passes.
+- **Size** M. **Depends on** US-001. **Covers** REQ-07, BR-04, BR-08, BR-17, INV-07.
+- **Rules:** the status diagram in §6.4, including undo and late entries.
+- **API and page:** one button for the next likely step, others in a menu. After completing, **Book next visit** opens the form with client, service and practitioner filled in, one week ahead. Unresolved visits from earlier days are listed at the top.
+- **Accept when:** (1) a client can go from booked to checked in to completed. (2) buttons that aren't allowed don't appear, and calling them directly gets `409`. (3) a no-show frees the time. (4) undoing a no-show whose time is now taken is refused with a clear message. (5) two people acting on the same appointment get one success and one "this changed, here's the latest". (6) TC-05 and TC-24 pass. (7) a walk-in who arrives at 9:01 for a 9:30 visit can be checked in at once. (8) after a day offline, staff can record yesterday's visits as completed, and the history says they were entered late. (9) nothing becomes a no-show by itself.
 - **Left out:** confirmation calls, reopening a completed visit.
 
 #### US-007: Move or cancel an appointment
@@ -835,17 +969,17 @@ These cards are complete enough to order and size. Write out the full checklist 
 - **Size** M. **Depends on** US-005, US-006. **Covers** REQ-08, BR-07, BR-09.
 - **Rules:** a move is one change, so the old time is never lost if the new one fails. Changing the length follows the same path.
 - **API and page:** move by picking a new open time or practitioner. Cancel with a reason. Cancelled visits are hidden behind a filter.
-- **Accept when:** (1) after a move, the old time is open again and the history shows both times. (2) a move to a taken time changes nothing. (3) a visit can move to a time that overlaps its own old time. (4) a completed visit can't move. (5) cancelling needs a reason. (6) a checked-in visit can be made longer, unless it would run into the next booking.
+- **Accept when:** (1) after a move, the old time is open again and the history shows both times. (2) a move to a taken time changes nothing. (3) a visit can move to a time that overlaps its own old time. (4) a completed visit can't move. (5) cancelling needs a reason. (6) a checked-in visit can be made longer, unless it would run into the next booking or past midnight. (7) retrying a move that already worked shows the moved visit, not an error.
 - **Left out:** drag and drop, moving a whole day, cancellation fees.
 
 #### US-008: See my own day as a practitioner
 
-- **Size** S. **Depends on** US-006. **Covers** REQ-09.
-- **Data and rules:** link a member to a practitioner. The server filters the list.
+- **Size** S. **Depends on** US-002, US-006. **Covers** REQ-09.
+- **Data and rules:** link a member to a practitioner, seeded until US-012. The server filters the list.
 - **Page:** a phone-friendly list of today's visits, with Complete.
 - **Accept when:** (1) Ana sees only her own visits. (2) she can complete hers but not Ben's. (3) she can't open the client list. (4) it's comfortable to use at 375 px.
 
-> **Milestone M2: the critical happy path is complete.** This is a safe place to stop, and the best time for others to try the app.
+> **Milestone M2: the critical happy path is complete.** US-001, US-002 and US-004 to US-008 are done. This is a safe place to stop, and the best time for others to try the app.
 
 ### 10.2 Phase 2b: Go online
 
@@ -855,37 +989,45 @@ This phase starts when CLR-04 has a limit. Until then, go straight on to Phase 3
 
 **Before** US-003. **Limit:** two sessions. **Code:** thrown away. **Needs** permission to create a free Entra tenant.
 
+**Before starting:** M2 is complete.
 **Question:** can the US-002 app sign in through Entra External ID with configuration changes only?
-**Success:** sign-in, sign-out and a stable user ID all work, with no provider-specific code.
+**Success:** sign-in, sign-out and a stable user ID all work, with no provider-specific code. Signing in also works at a revision label's address, and for a test account used by the pipeline.
 **If not:** record what differs, then choose between a small adapter and hosting Keycloak.
 
 #### US-003: Use the app at a real web address
 
 *As a reviewer, I want to open the app in my browser, so that I can see it's really running. As its operator, I want a merge to deploy itself.*
 
-**Size** L. **Depends on** US-008, SPK-01, **CLR-04 (spending approval)**. **Covers** REQ-04, NFR-02.
+**Size** L. If it's too big, deploy by hand first and automate second. **Depends on** M2, SPK-01, **CLR-04 (spending approval)**. **Covers** REQ-04, NFR-02.
 
 **Work inside this card**
 
-- [ ] **Before starting:** record a cost estimate and check the region offers the small Postgres size.
+- [ ] **Before starting:** record a cost estimate, the monthly limit and what happens if it's passed. Check the region offers the small Postgres size.
 - [ ] **Bootstrap, once, by hand:** storage for Terraform state and the trust between GitHub and Azure. Written as a script and a runbook.
 - [ ] **Terraform:** resource group, registry, Container Apps, PostgreSQL 18 with `btree_gist` allowed, Key Vault, Application Insights, a budget alert and a daily log limit.
-- [ ] **Identity:** the app reaches the registry, Key Vault and database through a managed identity, without passwords where supported.
+- [ ] **Identity:** the app reaches the registry, Key Vault and database through a managed identity, without passwords where supported. Create the roles in §7.4, and confirm Azure lets the migrator bypass row security (EVD-17).
+- [ ] **First clinics online:** an operator command creates a sample clinic, a separate test clinic, and their members. Screens for this come in US-012 and US-013.
 - [ ] **Image:** small base, not running as root. Test Java's AOT cache for faster waking.
-- [ ] **Deploy:** on merge, build, scan and push, run the migration job, start the new revision, smoke test, then switch traffic.
+- [ ] **Deploy:** on merge, build, scan and push, run the migration job, start the new revision, smoke test it through its label address, then switch traffic. One deployment at a time.
+- [ ] **Test sign-in:** the pipeline signs in as a test account that belongs only to the test clinic. Its password is kept as a protected secret of the live environment, and pull requests can't read it. The test clinic is open all day, and each run picks any open time, so runs don't clash. Its visits stay in that clinic.
+- [ ] **Behind Azure's proxy:** the app reads the forwarded address and scheme, so sign-in returns to `https` and later limits see the visitor's address.
 - [ ] **Safety:** security headers and HTTPS. The database isn't open to the internet, or the exception is written down. Access is limited to sample users.
+- [ ] **Recovery (D8):** break a migration on purpose and recover. Run TC-10. Check that a backup exists and can be restored once.
+- [ ] **Launch page:** a small static page hosted outside the app, for example on GitHub Pages. It wakes the app, shows "starting up", then opens it.
 - [ ] **Visibility:** logs with a request ID and no client details, plus the deployed commit shown at `/version`.
-- [ ] **Runbooks:** deploy, roll back, tear down.
+- [ ] **Runbooks:** deploy, roll back, failed migration, tear down.
 
 **Accept when**
 
 1. When a change is merged, then it's live with no manual steps, and `/version` shows the new commit.
 2. Given a build whose smoke test fails, when it deploys, then the old version keeps serving.
 3. The happy path test passes against the live address.
-4. No cloud password is stored in GitHub or the repository.
-5. `terraform destroy` followed by `apply` rebuilds everything, and the time is recorded.
+4. No cloud password is stored in GitHub or the repository. The only stored secret is the test account's, which can reach only the test clinic.
+5. `terraform destroy` followed by `apply` rebuilds everything, and the time is recorded. The runbook says how to keep a backup first.
 6. The time to wake from idle is measured and recorded.
 7. The logs of a full booking contain no client name, number or email.
+8. The previous version still books correctly on the new schema, and a failed migration was recovered by following the runbook.
+9. A visitor who arrives while the app sleeps sees the launch page, not a blank tab.
 
 **Left for later:** staging, signing, dashboards, custom domain, public demo.
 
@@ -899,58 +1041,61 @@ These cards replace seed data with screens. Apart from the dependencies listed, 
 
 #### US-009: Manage services and practitioners
 
-- **Size** M. **Depends on** US-005. **Covers** REQ-10, BR-03, BR-10.
+- **Size** M. **Depends on** M2. **Covers** REQ-10, BR-03, BR-10, INV-12, INV-14.
 - **Slice:** add, edit and deactivate, and choose who performs what. The booking form offers only valid pairs.
-- **Accept when:** (1) a new service can be booked right away. (2) changing the usual length from 60 to 45 minutes leaves existing visits as they are. (3) deactivating someone with future visits is refused and lists them. (4) front desk staff can't open these screens.
+- **Accept when:** (1) a new service can be booked right away. (2) changing the usual length from 60 to 45 minutes leaves existing visits as they are. (3) deactivating someone with future visits is refused and lists them. (4) front desk staff can't open these screens. (5) TC-15 passes. (6) each change writes a history record.
 
 #### US-010: Set hours, closures and time off
 
-- **Size** L. **Depends on** US-005. **Covers** REQ-11, BR-11.
+- **Size** L. **Depends on** M2. **Covers** REQ-11, BR-11, INV-12.
 - **Slice:** weekly hours with breaks, branch closures, and a practitioner's time off. If it's too big, do weekly hours first.
-- **Accept when:** (1) a lunch break removes those open times. (2) a holiday closure leaves no open times that day. (3) adding time off over existing visits lists them and changes none. (4) a therapist's hours can't overlap across two branches.
+- **Accept when:** (1) a lunch break removes those open times. (2) a holiday closure leaves no open times that day. (3) adding time off over existing visits lists them and changes none. (4) a therapist's hours can't overlap across two branches. (5) a visit booked while a closure is being saved still shows up in the affected list.
 - **Left out:** automatic holiday lists, leave approval, rotating shifts.
 
 #### US-011: Never double-book a room or cubicle
 
-- **Size** M. **Depends on** US-007, US-009. **Covers** REQ-12, INV-04, BR-14.
-- **Slice:** the admin lists what can be booked, each with a name and a type (room, cubicle or bed), and marks services that need one. The app picks a free one, and staff can change it.
-- **Accept when:** (1) two visits can't share a cubicle at once, even when booked at the same moment. (2) two visits can use two cubicles in the same area at once. (3) with nothing free, the time isn't offered. (4) a service that needs no room is unaffected. (5) existing visits still work after the change.
-- **Left out:** booking a whole room that is also listed as cubicles, and linking two visits for a couple. Both can be added later.
+- **Size** M. **Depends on** US-009. **Covers** REQ-12, INV-04, INV-14, BR-14, BR-18.
+- **Slice:** the admin lists what can be booked, each with a name and a type (room, cubicle or bed), and chooses which of them suit each service that needs one. The app picks a free one that suits, and staff can change it.
+- **Accept when:** (1) two visits can't share a cubicle at once, even when booked at the same moment. (2) two visits can use two cubicles in the same area at once. (3) with nothing free, the time isn't offered. (4) a service that needs no room is unaffected. (5) existing visits still work after the change. (6) if only Cubicle A has the machine a service needs and A is taken, the time isn't offered, even with B free. (7) TC-16 passes.
+- **Left out:** booking a whole room that is also listed as cubicles, and linking two visits for a couple, machines that move between rooms, and rooms limited to certain practitioners. All can be added later.
 - **Note:** this is the first change to a table that already holds bookings, so it's good practice for §8.4.
 
 #### US-012: Invite staff and remove access
 
-- **Size** M. **Depends on** US-002. **Covers** REQ-13, INV-08.
-- **Slice:** the admin creates a one-time link that expires in 7 days and sends it themselves. No email service is needed. Roles can be changed and access removed.
-- **Accept when:** (1) an invited person signs in and has the chosen role. (2) a used or expired link fails safely. (3) removed staff lose access on their next request, and their past actions keep their name. (4) the last admin can't be removed, even if two admins remove each other at the same moment.
+- **Size** M. **Depends on** M2. **Covers** REQ-13, INV-08, INV-12.
+- **Slice:** the admin creates a one-time link that expires in 7 days and sends it themselves. No email service is needed. An invitation can be cancelled or replaced. Roles can be changed and access removed. The admin can link a member to a practitioner, which gives them "My day" (US-008).
+- **Lost access:** a person who can't sign in uses the sign-in service's own recovery first. If a clinic has no admin who can get in, the operator replaces one with a command that is recorded and never opens client data. **Before building this,** decide who may ask for it and what proof is needed.
+- **Accept when:** (1) an invited person signs in and has the chosen role. (2) a used or expired link fails safely. (3) removed staff lose access on their next request, and their past actions keep their name. (4) the last admin can't be removed, even if two admins remove each other at the same moment. (5) two people using one link at once give one member. (6) removing a practitioner's login leaves their future visits in place and lists them. (7) a newly linked practitioner sees their own day.
 
 #### US-013: Add a clinic and a branch
 
-- **Size** M. **Depends on** US-009, US-010, US-012. **Covers** REQ-14.
+- **Size** M. **Depends on** US-009, US-010, US-012. **Covers** REQ-14, BR-19.
 - **Slice:** the operator runs a command that creates a clinic and prints the first admin's invite link. A guided first-time setup covers branch, service, practitioner and hours. The operator step has no screen on purpose (GAP-32).
-- **Accept when:** (1) a new clinic goes from nothing to its first booking with no seed data. (2) a second branch has its own day view and hours. (3) a therapist can't be in two branches at once. (4) running the command twice doesn't create two clinics.
+- **Accept when:** (1) a new clinic goes from nothing to its first booking with no seed data. (2) a second branch has its own day view and hours. (3) a therapist can't be in two branches at once. (4) running the command twice doesn't create two clinics. (5) nobody can book until the first admin accepts. (6) an expired first link can be replaced without a second clinic.
 
 #### US-014: See who changed an appointment
 
-- **Size** S. **Depends on** US-007. **Covers** REQ-15.
+- **Size** S. **Depends on** M2. **Covers** REQ-15.
 - **Slice:** a history panel that shows who, what and when, in plain words. The records exist since US-001.
-- **Accept when:** (1) booking, moving and cancelling appear in order with names and times. (2) the app's database user can't edit or delete history.
+- **Accept when:** (1) booking, moving and cancelling appear in order with names and times. (2) late entries are marked as late.
+- **Left out:** a screen for access and setup changes. They are recorded (INV-12) and can be read by the operator.
 
 #### US-015: See the whole branch's day at a glance
 
-- **Size** M. **Depends on** US-007. **Covers** REQ-02.
+- **Size** M. **Depends on** M2. **Covers** REQ-02.
 - **Slice:** one column per practitioner, time down the side. Tapping an open space starts a booking. The list view stays for phones and screen readers.
-- **Accept when:** (1) gaps are easy to see. (2) a booking made on another computer appears within 30 seconds. (3) everything on the board can also be done from the list, by keyboard.
+- **Accept when:** (1) gaps are easy to see. (2) a booking made on another computer appears within 30 seconds. (3) everything on the board can also be done from the list, by keyboard. (4) refreshing pauses when the tab is hidden, or after 10 minutes without use, and the page says so. (5) refreshing never extends a session (US-002).
 
 #### US-016: Try the demo safely
 
 *As a visitor, I want to try the app without an account, so that I can judge it in two minutes.*
 
-- **Size** M. **Depends on** US-006. Opening it to visitors also needs US-003. **Covers** REQ-16, INV-09.
-- **Slice:** "Try the demo" creates a private clinic with sample data, signs the visitor in, and deletes it after 24 hours. It also shows tenant isolation at work.
-- **Accept when:** (1) a visitor reaches a populated day view in one tap. (2) two visitors never see each other's input. (3) expired clinics are fully deleted by a scheduled job. (4) creation is limited per address and in total. (5) every page says the clinic is made up and asks visitors not to enter real details. (6) demo sign-in can be turned off by a setting and can't reach any other clinic.
+- **Size** M. **Depends on** M2. Opening it to visitors also needs US-003. **Covers** REQ-16, INV-09.
+- **Slice:** "Try the demo" creates a private clinic with sample data, signs the visitor in, and deletes it after 24 hours. Names are generated and contacts come from a fixed sample list (D9). A scheduled job deletes expired clinics with the cleanup role, because the app may be asleep. It also shows tenant isolation at work.
+- **Accept when:** (1) a visitor reaches a populated day view in one tap. (2) two visitors never see each other's input. (3) an expired clinic can't be opened, even if the job hasn't run yet. The job then deletes it fully, history included, and can be run again safely. (4) creation is limited per address and in total. (5) every page says the clinic is made up and asks visitors not to enter real details. (6) demo sign-in can be turned off by a setting and can't reach any other clinic.
 
 > **Milestone M3, REL-001: the MVP.** Before publishing:
+> - US-009 to US-016 are done.
 > - All tests pass, on the live site if US-003 is done.
 > - If US-003 is done, Application Insights shows the live site's health, errors and speed.
 > - Anyone can run the demo from the README. A short recording stands in for the live site until then.
@@ -963,28 +1108,31 @@ These cards replace seed data with screens. Apart from the dependencies listed, 
 ```mermaid
 flowchart LR
     U1[US-001 Book] --> U2[US-002 Sign in]
-    U8 --> SPK[SPK-01] --> U3[US-003 Online, needs budget]
+    U4 --> M2{{M2 Happy path}}
+    U7 --> M2
+    U8 --> M2
+    M2 --> SPK[SPK-01] --> U3[US-003 Online, needs budget]
+    U2 --> U8
     U2 --> U4[US-004 Clients]
     U1 --> U5[US-005 Open times]
     U1 --> U6[US-006 Check in]
     U5 --> U7[US-007 Move, cancel]
     U6 --> U7
     U6 --> U8[US-008 My day]
-    U5 --> U9[US-009 Services]
-    U5 --> U10[US-010 Hours]
-    U7 --> U11[US-011 Rooms]
-    U9 --> U11
-    U2 --> U12[US-012 Staff]
+    M2 --> U9[US-009 Services]
+    M2 --> U10[US-010 Hours]
+    U9 --> U11[US-011 Rooms]
+    M2 --> U12[US-012 Staff]
     U9 --> U13[US-013 New clinic]
     U10 --> U13
     U12 --> U13
-    U7 --> U14[US-014 History]
-    U7 --> U15[US-015 Day board]
-    U6 --> U16[US-016 Demo]
+    M2 --> U14[US-014 History]
+    M2 --> U15[US-015 Day board]
+    M2 --> U16[US-016 Demo]
     U3 -.->|to open it to visitors| U16
 ```
 
-**Build order:** US-001, US-002, US-004 to US-008, US-003 once there's a spending limit, then US-009 to US-016. The arrows show what has to come first.
+**Build order:** US-001, US-002, US-004 to US-008, US-003 once there's a spending limit, then US-009 to US-016. The arrows show what has to come first. Nothing after M2 starts before all of M2 is done. The local versions of US-017 to US-019 may also start from M2, which keeps §15.2's way out if Phase 3 drags.
 
 ---
 
@@ -996,21 +1144,21 @@ Each card ends in something you can **demonstrate**, not in an installed tool. W
 
 #### US-017: Promote one signed release, and roll it back
 
-- **Size** L. **Depends on** US-008 locally, US-003 for the live site. **Covers** REQ-17, INV-11.
+- **Size** L. **Depends on** M2 locally, US-003 for the live site. **Covers** REQ-17, INV-11.
 - **Slice:** add staging. Give releases a version and notes. Create the parts list, sign the image, and check the signature before deploying. Promote the same digest after approval.
 - **Accept when:** (1) the live digest equals the one tested in staging. (2) an unsigned image is refused. (3) rolling back takes one command, and the time is recorded. (4) the previous version works on the new schema (TC-10). (5) for any live version, I can find its commit, tests and parts list.
 
 #### US-018: Know it's broken before a visitor says so
 
-- **Size** M. **Depends on** US-008 locally, US-003 for the live site. **Covers** REQ-18, NFR-08.
+- **Size** M. **Depends on** M2 locally, US-003 for the live site. **Covers** REQ-18, NFR-08.
 - **Slice:** one dashboard with traffic, errors, speed, database load and bookings per hour. An outside check opens the site on a schedule. Alerts reach your phone or email, with thresholds set after measuring normal behaviour. Runbooks for the three likeliest failures.
 - **Accept when:** (1) I stop the database on purpose, and an alert arrives within the agreed time. (2) from the alert I can find the failing request's trace. (3) "slot taken" counts as normal, not as an error. (4) no telemetry holds client details. (5) the scheduled check's effect on running hours is measured, because it wakes the app.
 
 #### US-019: Recover from lost data
 
-- **Size** M. **Depends on** US-008 locally, US-003 for the live site. **Covers** REQ-18, NFR-06.
-- **Slice:** delete data on purpose, restore to a moment before it, reconnect the app, and time it.
-- **Accept when:** (1) the drill is done, with real times against NFR-06. (2) the runbook was followed as written, and corrected where it was wrong. (3) row security and database users still work after the restore. (4) the temporary server is removed.
+- **Size** M. **Depends on** M2 locally, US-003 for the live site. **Covers** REQ-18, NFR-06.
+- **Slice:** delete data on purpose, restore to a moment before it, reconnect the app, and time it. **Before reopening:** end all sessions, cancel open invitations, delete expired demos, and remove again any access removed since that moment.
+- **Accept when:** (1) the drill is done, with real times against NFR-06. (2) the runbook was followed as written, and corrected where it was wrong. (3) row security and database users still work after the restore. (4) the temporary server is removed. (5) an expired demo, an old session and a removed member are all still shut out after the restore.
 
 #### US-020: Hold up on a busy morning
 
@@ -1108,7 +1256,8 @@ Inventory, calendar sync, partner APIs and a marketplace have no cards. Each nee
 2. No names, numbers, emails or search words in logs, traces, metrics, web addresses or error reports. Use IDs.
 3. No free-text field until a card explains why it's needed.
 4. Don't send screenshots or exports containing personal data to AI tools.
-5. The repository is public. No secrets, account names, private notes, employer material or client details go into code, documents, commit messages or issues.
+5. A shared computer never shows one person's work to the next: signing out clears the page's data, and clinic data isn't cached (US-002, §7.5).
+6. The repository is public. No secrets, account names, private notes, employer material or client details go into code, documents, commit messages or issues.
 
 ### 13.2 Main threats
 
@@ -1116,6 +1265,9 @@ Inventory, calendar sync, partner APIs and a marketplace have no cards. Each nee
 |---|---|---|
 | Staff of one clinic read another's data | Membership check, row security, foreign keys | TC-03 |
 | A new endpoint forgets the check | Tests list endpoints and tables automatically | TC-03 |
+| A view or function skips row security | `security_invoker` on every view, no owner-rights functions | TC-03 |
+| The next person at a shared computer sees client details | Page data cleared, nothing cached, real idle limit | TC-18 |
+| Someone tricks the operator into handing over a clinic | Verified request, recorded command, no client access | US-012 |
 | Stolen session | Secure cookie, time limits, server-side sign-out | US-002 |
 | Forged request from another site | `SameSite` cookie, CSRF token | US-002 |
 | Former staff keep access | Membership read on every request | US-002, US-012 |
@@ -1130,8 +1282,8 @@ Each is written by the card that first needs it, and marked with the date it was
 
 | Runbook | Card |
 |---|---|
-| Deploy, roll back, tear down, bootstrap | US-003 |
-| Failed migration | US-011 |
+| Deploy, roll back, tear down, bootstrap, failed migration | US-003 |
+| Replace a clinic's lost admin | US-012 |
 | Turn off the demo | US-016 |
 | Site down, database full, sign-in service down | US-018 |
 | Restore | US-019 |
@@ -1169,7 +1321,7 @@ This plan stops at made-up data. If CLR-01 ever changes, **all** of these come f
 
 **Which file to use when**
 
-| When | Playbook, kept outside this repository |
+| When | Playbook, in `jittoku-naifu/software/`, a folder beside this repository |
 |---|---|
 | Building any card in this plan | `greenfield-software-engineering-playbook.md`, Phase 2 |
 | Releasing | The same file, Phase 3 |
@@ -1178,6 +1330,16 @@ This plan stops at made-up data. If CLR-01 ever changes, **all** of these come f
 | Phase 6 and later | `software-enhancement-playbook.md`, because there will be working behaviour to protect |
 
 **A card is done when** all its "Accept when" items pass with evidence, CI is green, the demo steps work, documentation is updated, and you've merged it. From US-003 on, it must also be live.
+
+Report which of these a card has reached, because each needs its own yes from you:
+
+| State | Meaning |
+|---|---|
+| Built | Works on your computer |
+| Verified | Every "Accept when" item has evidence, from local runs |
+| Merged | In `main`, with green CI |
+| Deployed | Running at the live address |
+| Open | Visitors can use it |
 
 ---
 
@@ -1197,6 +1359,9 @@ This plan stops at made-up data. If CLR-01 ever changes, **all** of these come f
 | RSK-08 | Spring Boot 4.2 is about six weeks old | Low | Pin versions. Fall back to 4.1, supported to July 2027 |
 | RSK-09 | With no live site, visitors can't try it | Medium | Demo runs from the README, plus a recording. The pipeline itself is public |
 | RSK-10 | Something private is committed to the public repository | High | Push protection, §13.1, and a read-through before each push |
+| RSK-11 | US-001 grows too large to review | Medium | Four checkpoints (§9.1). Stop and split if one takes more than two sessions |
+| RSK-12 | Azure doesn't let the migrator bypass row security | Low | Check first in US-003 (EVD-17). Otherwise, migrations that change data run once per clinic |
+| RSK-13 | Half-hour starts waste time for clinics with 45-minute visits | Low | Accepted (D2). It's one rule, so it's easy to change |
 
 **Accepted shortcuts:** DEBT-01, the fixed local user in US-001, removed in US-002. DEBT-02, staging and live share a database server, to be revisited if real data ever arrives.
 
@@ -1214,6 +1379,8 @@ I reviewed this plan from several seats using `software-team-panel-prompt.md`. T
 | Hiring manager | "Why Kubernetes for a small clinic app?" | §11.2 says it's for learning, and compares |
 | Skeptic | "Six months on, it failed because Phase 3 was eight admin screens and nobody saw a deployment." | You chose the admin screens first. The free delivery work in §8.6 softens this |
 
+**After r4** there were two more simulated reviews. The first is in `dasurvia-implementation-plan-review.md`. The second reran the booking table on PostgreSQL 18.7. §3.7 lists what they changed. More planning now would add little: the next useful evidence is a working US-001.
+
 **Accepted risk:** Phase 3 is the longest phase and the least distinctive. If energy drops during it, do US-016 and then Phase 4. Nothing breaks if the other Phase 3 cards come later.
 
 ---
@@ -1227,8 +1394,8 @@ Checked 2026-12-31. **H** means read on the official page or registry, **M** mea
 | EVD-01 | Latest versions in §7.7 | npm, Maven Central, GitHub releases, nodejs.org | H |
 | EVD-02 | Spring Boot 4.0 free support ends 31 Dec 2026, 4.1 in July 2027, 4.2 in Dec 2027 | [HeroDevs](https://www.herodevs.com/blog-posts/spring-boot-versions-eol-dates-and-latest-releases-april-2026), [Osseva](https://www.osseva.io/eol/spring-boot) | M |
 | EVD-03 | PostgreSQL 19 released 19 Nov 2026. 18 is supported, latest 18.7 | [Versioning policy](https://www.postgresql.org/support/versioning/), [19 release](https://www.postgresql.org/about/news/postgresql-19-released-3449/) | M |
-| EVD-04 | Spring Modulith 2.2 is built against Boot 4.2 | [2.2 release](https://github.com/spring-projects/spring-modulith/releases/tag/2.2.0), [issue comment](https://github.com/NoOneHardy/beticon/issues/494) | M |
-| EVD-05 | Booking table, row security and race tests | Run for this plan: PGlite 0.6.4 (PostgreSQL 19.0) and PostgreSQL 16.2, scratch only | H for what was run |
+| EVD-04 | Spring Modulith 2.2 is built against Boot 4.2 | [2.2 release](https://github.com/spring-projects/spring-modulith/releases/tag/2.2.0), [Spring's announcement](https://spring.io/blog/2026/11/19/spring-modulith-2-2-ga-2-1-3-and-2-0-10-released/) | H |
+| EVD-05 | Booking table, row security and race tests | Run for this plan: PGlite 0.6.4 (PostgreSQL 19.0), PostgreSQL 16.2, and for r5 PostgreSQL 18.7. Scratch only, scripts not kept | H for what was run |
 | EVD-06 | `EXCLUDE` accepts `WHERE`, `WITHOUT OVERLAPS` doesn't. Table owners bypass row security unless it's forced. Uniqueness and foreign key checks always bypass it | [CREATE TABLE](https://www.postgresql.org/docs/18/sql-createtable.html), [Row security](https://www.postgresql.org/docs/18/ddl-rowsecurity.html) | H |
 | EVD-07 | Azure offers PostgreSQL 18, lists 19 as preview, and lists `btree_gist` for 18. The built-in connection pooler isn't available on the small size | [Quickstart](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/quickstart-create-server), [Extensions](https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-by-engine), [PgBouncer](https://learn.microsoft.com/en-us/azure/postgresql/connectivity/concepts-pgbouncer) | M |
 | EVD-08 | Free allowances. Moving to pay-as-you-go within 30 days is needed to keep them. Budgets don't stop spending. A stopped PostgreSQL server restarts after 7 days | [Azure account](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account), [Free services](https://azure.microsoft.com/en-us/pricing/free-services), [Budgets](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets), [Restart answer](https://learn.microsoft.com/en-us/answers/questions/2223469/shut-down-azure-postgresql-without-azure-restartin) | H, restart M |
@@ -1240,21 +1407,26 @@ Checked 2026-12-31. **H** means read on the official page or registry, **M** mea
 | EVD-13 | RA 5680 section 12 wording. Bills to allow direct access to therapists exist, status unknown. RA 10173 thresholds and deadline | [RA 5680](https://laws.chanrobles.com/republicacts/57_republicacts.php?id=5684), [Breach rules](https://privacy.gov.ph/?p=553), [Registration](https://insightplus.bakermckenzie.com/bm/data-technology/philippines-new-npc-circular-on-registration-of-data-protection-officers-and-data-processing-systems-takes-effect_1) | RA 5680 text H, privacy M. The privacy commission's own pages refused access. **Not legal advice** |
 | EVD-14 | Clinic scheduling products exist, including one aimed at the Philippines | [ClinicOS](https://news.marketersmedia.com/clinic-appointment-system-philippines-clinicos-pricing-guide-released/89205807), [Cliniko](https://www.capterra.co.za/software/180878/cliniko) | M |
 | EVD-15 | Philippine networks restrict texts with links. How strictly this applies to registered business senders is unclear | [Globe](https://www.globe.com.ph/about-us/newsroom/corporate/globe-lauds-ntc-memo-requiring-telcos-to-block-sms-with-clickable-links) | L |
+| EVD-17 | Azure PostgreSQL 16 and later let an admin create roles that bypass row security | [Microsoft Q&A answer](https://learn.microsoft.com/en-us/answers/questions/2046046/ad-integration-on-postgresql-flexible-server-is-cr), September 2024 | M |
+| EVD-18 | A revision label keeps its address when moved, and a revision without traffic can be tested through it. Wildcard return addresses aren't supported for apps that accept personal accounts. What External ID allows isn't stated | [Revisions](https://learn.microsoft.com/en-us/azure/container-apps/revisions), [Blue-green](https://learn.microsoft.com/en-us/azure/container-apps/blue-green-deployment), [Return addresses](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url) | H, External ID L |
 
-**Not verified:** peso costs, waking time, Entra External ID with this app, Cosign's public log behaviour, and whether "Dasurvia" is free to use as a name.
+**Not verified:** whether a self-refreshing page keeps Container Apps awake (likely: it sleeps 300 seconds after the last request), peso costs, waking time, Entra External ID with this app, Cosign's public log behaviour, and whether "Dasurvia" is free to use as a name.
 
 ---
 
 ## 17. Next step
 
-Start US-001 with this prompt:
+Accept or correct r5, then start US-001 with this prompt. Sending it is what authorizes the card.
 
 ```text
-Apply greenfield-software-engineering-playbook.md. Phase 2: Implementation.
-Plan: docs/dasurvia-implementation-plan.md. Implement only: US-001.
+Apply ../jittoku-naifu/software/greenfield-software-engineering-playbook.md.
+Phase 2: Implementation.
+Plan: docs/dasurvia-implementation-plan.md, revision r5. Implement only: US-001.
+The -review.md file beside it is history. Where they differ, follow the plan.
 
-Read section 9.1 and the sections it cites first, including the lock order and
-the test results in 7.4. Write the "Accept when" checks as failing tests before
+Read section 9.1 and the sections it cites first, including the sequence in 7.3
+and the roles, lock order and test results in 7.4. Work through the four
+checkpoints in order, and stop for my review after each. Write the "Accept when" checks as failing tests before
 the feature. Build it locally, end to end. Do not push, deploy, spend or start
 another card. Report what changed, what you ran and what is unverified. Stop
 after this card.
