@@ -1,7 +1,7 @@
 # Build output
 backend/target/
 frontend/dist/
-frontend/node_modules/
+node_modules/
 frontend/.node/
 
 # Local settings and secrets
@@ -14,3 +14,10 @@ frontend/.node/
 .vscode/
 *.iml
 .DS_Store
+
+# Generated from api/openapi.yaml by "npm run types"
+frontend/src/api-types/
+
+# Browser test results
+frontend/test-results/
+frontend/playwright-report/

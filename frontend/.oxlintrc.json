@@ -13,5 +13,5 @@
     // It wants <output> instead of role="status", but <output> is for the result of a calculation.
     "jsx-a11y/prefer-tag-over-role": "off"
   },
-  "ignorePatterns": ["dist", ".node"]
+  "ignorePatterns": ["dist", ".node", "src/api-types/"]
 }

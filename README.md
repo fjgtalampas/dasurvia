@@ -4,8 +4,8 @@ Appointment scheduling for small therapy clinics. The front desk books visits
 without double-booking anyone, and several clinics share one system without
 seeing each other's data. All data is made up.
 
-**Status:** in development. The booking API works, and refuses double bookings. The
-booking page comes next. The API is described in [api/openapi.yaml](api/openapi.yaml),
+**Status:** in development. You can see a clinic's day and book visits, and double
+bookings are refused. There is no sign-in yet. The API is described in [api/openapi.yaml](api/openapi.yaml),
 and the full plan is in
 [docs/dasurvia-implementation-plan.md](docs/dasurvia-implementation-plan.md).
 
@@ -20,8 +20,11 @@ cd backend
 ./mvnw spring-boot:run          # builds the page, then starts the app
 ```
 
-Open <http://127.0.0.1:8080>. The page says whether the server is running. Only
+Open <http://127.0.0.1:8080>, which shows today at the first sample clinic. Only
 your own computer can connect, because there is no sign-in yet.
+
+To see a double booking refused, book Ana at 9:00 AM for 60 minutes, then try to
+book Ana again at 9:30 AM with another client.
 
 Run the `migrate` line again after pulling changes. It only adds what is missing.
 To start over with an empty database, run `docker compose down -v` first.
@@ -41,6 +44,13 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
 To run only the race tests: `./mvnw test -Dtest=BookingServiceTest`.
+
+The build also downloads the browsers for the browser tests, about 1 GB the first time. A new
+Linux computer needs some system libraries too, and this adds them with `sudo`:
+
+```bash
+./mvnw verify -Dplaywright.install="install --with-deps"
+```
 
 ## Try the API
 

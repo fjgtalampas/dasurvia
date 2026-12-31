@@ -33,10 +33,14 @@ history.
 - Rules that depend on today's date run after the request key lookup, or a retry after midnight would fail.
 - Tests use real PostgreSQL and a controllable clock.
 - Words shown on the page live in `frontend/src/text.ts`.
+- The page's API types are generated into `frontend/src/api-types/` from `api/openapi.yaml`. Never edit them.
+- Dates and times on the page come from the API in the branch's time zone. Never use the browser's.
+- Browser tests share one clinic, and each books on a day of its own. Use the `day` fixture in `frontend/e2e/clinic.ts`.
 - GitHub Actions are pinned to a full commit SHA.
 
 ## Commands
 
 - Everything: `cd backend && ./mvnw verify`
 - With Colima, set the two variables from the README first, or tests can't find Docker.
-- Page only, in `frontend/`: `npm run typecheck`, `npm run lint`, `npm test`
+- Page only, in `frontend/`: `npm run types` (after changing the API), `npm run typecheck`, `npm run lint`, `npm test`
+- Browser tests run in `./mvnw verify`, which starts the app for them. On failure, look in `frontend/test-results/`.

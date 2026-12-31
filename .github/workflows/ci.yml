@@ -29,7 +29,16 @@ jobs:
           cache: maven
       - name: Build the page and the app, and run every test
         working-directory: backend
-        run: ./mvnw --batch-mode --no-transfer-progress verify
+        # A new machine has no browsers yet, nor the system libraries they need.
+        run: ./mvnw --batch-mode --no-transfer-progress verify -Dplaywright.install="install --with-deps"
+      - name: Keep the screenshots and traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-browser-tests
+          path: frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   secrets:
     name: Look for secrets

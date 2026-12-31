@@ -63,6 +63,22 @@ class RunningAppTest {
         assertThat(get(script.group(1)).statusCode()).isEqualTo(200);
     }
 
+    /** The page has its own addresses, which must also work after a reload or from a bookmark. */
+    @Test
+    void thePagesOwnAddressesOpenThePage() throws Exception {
+        assertThat(get("/clinics/any-name").body()).isEqualTo(get("/").body());
+        assertThat(get("/clinics/any-name/unknown").statusCode()).isEqualTo(404);
+        assertThat(get("/unknown").statusCode()).isEqualTo(404);
+    }
+
+    /** Files in a jar carry an old date, so without this a browser could keep an old page for years. */
+    @Test
+    void browsersAskForANewPageEveryTime() throws Exception {
+        for (var path : List.of("/", "/clinics/any-name")) {
+            assertThat(get(path).headers().firstValue("Cache-Control")).as(path).contains("no-cache");
+        }
+    }
+
     /** Until US-002 there is no real sign-in, so nobody else on the network may reach the app (DEBT-01). */
     @Test
     void onlyThisComputerCanConnect() throws Exception {

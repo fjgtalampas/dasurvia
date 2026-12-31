@@ -6,7 +6,7 @@
 | Replaces | The draft master plan of 2026-12-22, called "the draft" below. It was rebuilt from planning notes of 30 November to 5 December 2026. The old file is in Git: `git show 49ce504:docs/dasurvia_draft_master_plan.md` |
 | Review of r4 | `dasurvia-implementation-plan-review.md`, kept as a record. **Where it and this plan differ, follow this plan** |
 | Method | `greenfield-software-engineering-playbook.md` v1.3, Phase 1 (planning with research). IDs follow its glossary |
-| Status | **US-001 is authorized and in progress** (§9.1). Nothing else is authorized. Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 and §2.3 |
+| Status | **US-001 is built, and its four checkpoints are approved** (§9.1). It isn't pushed or merged, and the keyboard pass by hand (TC-09) is still to do. Nothing else is authorized. Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 and §2.3 |
 | Evidence | Public documentation and registries, checked 2026-12-31 (§16). The booking table and tenant isolation rules were run on a throwaway Postgres, for r5 on version 18.7 (§7.4) |
 
 **Where to look.** The phases at a glance: §1. Your decisions: §2. What changed from the draft, and why: §3. What r5 changed: §3.7. What the product is not: §4.5. The first card to build: §9.1. What can wait: §12.
@@ -687,8 +687,9 @@ Latest releases read from npm, Maven Central, GitHub and nodejs.org on 2026-12-3
 | Migrations | Flyway, version managed by Boot | 13.15.0 | Boot 4.2.1 uses 12.11.0, and `compose.yaml` uses the same version. Update both together |
 | Page | React 19, TypeScript 7, Vite 8 | 19.3.1, 7.1.2, 8.4.6 | Node 26 LTS, build only. Maven downloads it, so the version is the same everywhere |
 | Page lint | Oxlint | 1.100.0 | `typescript-eslint` doesn't support TypeScript 7 yet |
-| Page libraries | React Router, TanStack Query, Tailwind CSS 4, shadcn/ui | 8.5.5, 5.109.0, 4.3.5 | React Hook Form and Zod arrive in US-004. **Zustand dropped** until something needs it |
-| Tests | JUnit, Testcontainers 2, Vitest, Playwright, k6 | Testcontainers 2.0.5, Vitest 5.1.2, Playwright 1.66.1 | React Testing Library with Vitest, for page components |
+| Page libraries | React Router, TanStack Query, Tailwind CSS 4, shadcn/ui | 8.5.5, 5.109.0, 4.3.5 | React Hook Form and Zod arrive in US-004. shadcn/ui waits for the first control the browser doesn't have, because US-001 needs only standard ones. **Zustand dropped** until something needs it |
+| API types | `@hey-api/openapi-ts` | 0.99.0 | Only used while building. In its own folder, because it needs TypeScript 5. Three of its inner packages are replaced with fixed versions. `openapi-typescript` is no longer maintained |
+| Tests | JUnit, Testcontainers 2, Vitest, Playwright, k6 | Testcontainers 2.0.5, Vitest 5.1.2, Playwright 1.66.1 | React Testing Library with Vitest, for page components. `BrowserIT` starts the app and runs Playwright during `./mvnw verify`, in Chrome, Firefox and Safari's engine |
 | Local sign-in | Keycloak 26 | 26.8.4 | |
 | Infrastructure | Terraform with `azurerm` 5 | 1.17.3 | `azurerm` 5.0.0 appears in the provider's current docs |
 | Kubernetes | Helm 4, Argo CD 3.6 | 4.3.3, 3.6.7 | Argo CD has used Helm 4 since 3.5 |
@@ -877,7 +878,7 @@ Sizes are relative: S, M or L.
 | 1. Project and pipeline | Built, reviewed and approved 2026-12-31. The pipeline hasn't run on GitHub, because nothing is pushed |
 | 2. Database, roles and race tests | Built, reviewed and approved 2026-12-31. Includes the booking sequence of §7.3, because the race tests need it |
 | 3. Booking API | Built, reviewed and approved 2026-12-31 |
-| 4. Page and browser tests | In progress |
+| 4. Page and browser tests | Built, reviewed and approved 2026-12-31. The keyboard pass by hand (TC-09) is still to do |
 
 **Work inside this card**
 
@@ -885,9 +886,9 @@ Sizes are relative: S, M or L.
 - [x] **Data:** migrations for organization, branch, practitioner, service, client, appointment and audit event. The migrator and app roles from §7.4. Row security on every clinic table. The app can add history records but not change or delete them.
 - [x] **Rules:** `scheduling` module with BR-01 to BR-05, BR-15 and BR-16, the sequence in §7.3 and the lock order in §7.4. The transaction wrapper that sets the clinic (INV-13).
 - [x] **API:** `GET …/appointments?branch=&date=`, `POST …/appointments`, and one endpoint for the form's choices.
-- [ ] **Page:** day list, previous and next day, booking form. States for loading, empty, error and time taken.
+- [x] **Page:** day list, previous and next day, booking form. States for loading, empty, error and time taken.
 - [x] **Temporary sign-in:** a fixed local user for clinic 1. The app listens on `127.0.0.1` only. US-002 deletes it (DEBT-01).
-- [ ] **Tests:** TC-01, TC-02, TC-03 (b) and (c), TC-06, TC-08, TC-09, TC-12, TC-13, TC-14, TC-22, TC-23.
+- [ ] **Tests:** TC-01, TC-02, TC-03 (b) and (c), TC-06, TC-08, TC-09, TC-12, TC-13, TC-14, TC-22, TC-23. All automated parts pass. Still open: the keyboard pass by hand in TC-09.
 
 **Accept when**
 

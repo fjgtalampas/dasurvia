@@ -5,6 +5,12 @@ spring:
     url: ${DASURVIA_DB_URL:jdbc:postgresql://127.0.0.1:5432/dasurvia}
     username: ${DASURVIA_DB_USER:dasurvia_app}
     password: ${DASURVIA_DB_PASSWORD:local-only-app}
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # Browsers keep the page but ask each time whether it changed.
+          no-cache: true
   jackson:
     deserialization:
       # A missing field is an error, and 45.5 minutes is not 45.
