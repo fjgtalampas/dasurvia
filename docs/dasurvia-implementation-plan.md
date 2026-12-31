@@ -458,8 +458,8 @@ Undoing a no-show can fail, because the freed time may already be booked. The us
 
 | ID | Decision | Why | Not chosen |
 |---|---|---|---|
-| DEC-01 | **Modular monolith** with Spring Modulith. Four modules at first: `identity`, `clinic`, `clients`, `scheduling`. A small `audit` module is shared | One deployable, with boundaries checked by a test. A worker can be split out in US-025 | Microservices: no need for them |
-| DEC-02 | **PostgreSQL 18**, Flyway migrations, JPA for ordinary records, SQL for open times and booking | JPA suits simple records. Booking needs exact control of locks | PostgreSQL 19: preview on Azure |
+| DEC-01 | **Modular monolith** with Spring Modulith. Four modules at first: `identity`, `clinic`, `clients`, `scheduling`. Two small modules are shared: `audit`, and `database`, which holds the clinic wrapper (INV-13) and is the only one that may open a connection | One deployable, with boundaries checked by a test. A worker can be split out in US-025 | Microservices: no need for them |
+| DEC-02 | **PostgreSQL 18**, Flyway migrations, JPA for ordinary records, SQL for open times and booking. US-001 has no ordinary records to edit, so JPA arrives with the first card that does | JPA suits simple records. Booking needs exact control of locks | PostgreSQL 19: preview on Azure |
 | DEC-03 | **Shared tables with row-level security.** Every tenant table has `organization_id` and a policy. The setting is made once per transaction, in one place, and a missing setting is an error (INV-13) | Two independent barriers. A forgotten filter returns nothing instead of another clinic's data | A schema or database per clinic: many more migrations and connections. Application filters alone: one mistake leaks data |
 | DEC-04 | **The database refuses double bookings** with an exclusion constraint. The app locks the practitioner row first | Tested in §7.4. The constraint guarantees it, and the lock keeps it fast | Checking first and then inserting: it failed in all 100 test rounds |
 | DEC-05 | **One container** serves the web page and the API from one address | No CORS, one thing to deploy and roll back | Separate web hosting: revisit if the page needs its own release schedule |
@@ -639,7 +639,8 @@ The app never holds another role's password, on your computer either.
 
 - One wrapper starts every clinic transaction: it sets the clinic, checks membership, and raises an error if no clinic is set. Turn off Spring's `open-in-view`, which allows reads after the transaction has ended.
 - Every view uses `security_invoker = true`. Functions don't run with their owner's rights.
-- A migration that changes data checks how many rows it changed.
+- A migration that changes data checks how many rows it changed, and starts with `SET LOCAL row_security = off`. The count alone isn't enough: under row security it also returns 0, so "0 of 0" looks right. With the setting, a user who can't bypass row security gets an error instead. Tested in TC-22.
+- The race tests have a time limit. Without the row locks they still give right answers, but take minutes.
 - Lock in a fixed order: practitioner, client, then room. When moving a booking between two practitioners, lock both in ID order. Admin changes lock the same rows, and both sides check again after locking (INV-14).
 - Treat `40P01` as "try once more in a new transaction", then as a conflict. Never show it as a server error.
 - PostgreSQL 18's shorter `WITHOUT OVERLAPS` syntax can't be used here, because it doesn't accept the `WHERE` part (EVD-06).
@@ -682,7 +683,7 @@ Latest releases read from npm, Maven Central, GitHub and nodejs.org on 2026-12-3
 | Framework | Spring Boot 4.2 | 4.2.1 | Free support to Dec 2027. Support for 4.0 ended 31 Dec 2026 (EVD-02) |
 | Modules | Spring Modulith 2.2 | 2.2.0 | Built against Boot 4.2 (EVD-04) |
 | Database | PostgreSQL 18 | 18.7 | 19 is out, but preview on Azure |
-| Migrations | Flyway, version managed by Boot | 13.15.0 | |
+| Migrations | Flyway, version managed by Boot | 13.15.0 | Boot 4.2.1 uses 12.11.0, and `compose.yaml` uses the same version. Update both together |
 | Page | React 19, TypeScript 7, Vite 8 | 19.3.1, 7.1.2, 8.4.6 | Node 26 LTS, build only. Maven downloads it, so the version is the same everywhere |
 | Page lint | Oxlint | 1.100.0 | `typescript-eslint` doesn't support TypeScript 7 yet |
 | Page libraries | React Router, TanStack Query, Tailwind CSS 4, shadcn/ui | 8.5.5, 5.109.0, 4.3.5 | React Hook Form and Zod arrive in US-004. **Zustand dropped** until something needs it |
@@ -702,6 +703,7 @@ dasurvia/
 ├── README.md                 # what it is, how to run it, demo steps
 ├── CLAUDE.md                 # rules for AI agents (AGENTS.md points here)
 ├── compose.yaml              # PostgreSQL 18, later Keycloak and Grafana
+├── db/                       # database users and sample clinics for your computer
 ├── backend/                  # Maven: one Spring Boot app, one package per module
 ├── frontend/                 # Vite app, built into the backend image
 ├── api/openapi.yaml
@@ -872,14 +874,14 @@ Sizes are relative: S, M or L.
 | Checkpoint | State |
 |---|---|
 | 1. Project and pipeline | Built, reviewed and approved 2026-12-31. The pipeline hasn't run on GitHub, because nothing is pushed |
-| 2. Database, roles and race tests | In progress |
-| 3. Booking API | Not started |
+| 2. Database, roles and race tests | Built, reviewed and approved 2026-12-31. Includes the booking sequence of §7.3, because the race tests need it |
+| 3. Booking API | In progress |
 | 4. Page and browser tests | Not started |
 
 **Work inside this card**
 
-- [ ] **Project:** Maven wrapper, Spring Boot app, Vite app built into it, `compose.yaml`, README, `CLAUDE.md`, a health endpoint, and the US-001 rows of the pipeline in §8.3. Keep the README's licence notice (CLR-14).
-- [ ] **Data:** migrations for organization, branch, practitioner, service, client, appointment and audit event. The migrator and app roles from §7.4. Row security on every clinic table. The app can add history records but not change or delete them.
+- [x] **Project:** Maven wrapper, Spring Boot app, Vite app built into it, `compose.yaml`, README, `CLAUDE.md`, a health endpoint, and the US-001 rows of the pipeline in §8.3. Keep the README's licence notice (CLR-14).
+- [x] **Data:** migrations for organization, branch, practitioner, service, client, appointment and audit event. The migrator and app roles from §7.4. Row security on every clinic table. The app can add history records but not change or delete them.
 - [ ] **Rules:** `scheduling` module with BR-01 to BR-05, BR-15 and BR-16, the sequence in §7.3 and the lock order in §7.4. The transaction wrapper that sets the clinic (INV-13).
 - [ ] **API:** `GET …/appointments?branch=&date=`, `POST …/appointments`, and one endpoint for the form's choices.
 - [ ] **Page:** day list, previous and next day, booking form. States for loading, empty, error and time taken.
@@ -902,7 +904,7 @@ Sizes are relative: S, M or L.
 
 **Left for later:** real sign-in, new clients, suggested times, changing or cancelling.
 
-**Demo:** run `docker compose up`, start the app, book, try to double-book, and run the race test.
+**Demo:** run `docker compose run --rm migrate`, start the app, book, try to double-book, and run the race test.
 
 ### 9.2 US-002: Sign in and see only your own clinic
 

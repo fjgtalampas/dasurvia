@@ -19,13 +19,15 @@ history.
 - No free-text fields unless a card asks for one.
 - Every table with `organization_id` has forced row security. Every view uses `security_invoker = true`. No function runs with its owner's rights.
 - The app never uses the migrator's database user.
-- Clinic data is read and written only through the transaction wrapper that sets the clinic. A missing clinic is an error, never an empty result.
+- Clinic data is read and written only through `ClinicDatabase`, which sets the clinic. A missing clinic is an error, never an empty result.
+- A migration that has been merged is never edited. One that changes data starts with `SET LOCAL row_security = off` and checks how many rows it changed. `V9999` in the test resources is the example.
+- The app's database user gets only the rights the current card needs.
 - Lock in this order: practitioner, client, room. After a database error, start a new transaction.
 
 ## Conventions
 
 - Say "client", never "patient".
-- Modules: `identity`, `clinic`, `clients`, `scheduling`, `audit`. Each `package-info.java` lists what its module may use.
+- Modules: `identity`, `clinic`, `clients`, `scheduling`, `audit`, `database`. Each `package-info.java` lists what its module may use.
 - Tests use real PostgreSQL and a controllable clock.
 - Words shown on the page live in `frontend/src/text.ts`.
 - GitHub Actions are pinned to a full commit SHA.
@@ -33,4 +35,5 @@ history.
 ## Commands
 
 - Everything: `cd backend && ./mvnw verify`
+- With Colima, set the two variables from the README first, or tests can't find Docker.
 - Page only, in `frontend/`: `npm run typecheck`, `npm run lint`, `npm test`

@@ -1,4 +1,4 @@
-# What the app needs on your computer. The password is for local, made-up data only.
+# What the app needs on your computer. The passwords are for local, made-up data only.
 services:
   postgres:
     image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
@@ -11,11 +11,29 @@ services:
     volumes:
       # From version 18 on, the image keeps its data one level higher than before.
       - postgres-data:/var/lib/postgresql
+      # Creates the migrator and app users. Runs only when the volume is new.
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "dasurvia"]
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Creates the tables and the sample clinics, then stops. The app itself never has this user's password.
+  migrate:
+    image: flyway/flyway:12.11.0-alpine@sha256:6bf3a713f52c4d803a88501f8409dda2191e9ccba1454358a6de2c4cc65f71b0
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/dasurvia
+      FLYWAY_USER: dasurvia_migrator
+      FLYWAY_PASSWORD: local-only-migrator
+      FLYWAY_LOCATIONS: filesystem:/flyway/migration,filesystem:/flyway/seed
+    volumes:
+      - ./backend/src/main/resources/db/migration:/flyway/migration:ro
+      - ./db/seed:/flyway/seed:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres-data:

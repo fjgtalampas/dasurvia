@@ -1,6 +1,10 @@
 spring:
   application:
     name: dasurvia
+  datasource:
+    url: ${DASURVIA_DB_URL:jdbc:postgresql://127.0.0.1:5432/dasurvia}
+    username: ${DASURVIA_DB_USER:dasurvia_app}
+    password: ${DASURVIA_DB_PASSWORD:local-only-app}
 
 server:
   # DEBT-01: there is no real sign-in until US-002, so only this computer may connect.
