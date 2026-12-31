@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule: { interval: monthly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      # Azure lists PostgreSQL 19 as preview, so the project stays on 18 (DEC-02).
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]

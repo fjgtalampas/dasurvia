@@ -1,0 +1,86 @@
+package io.github.fjgtalampas.dasurvia;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assumptions.assumeThat;
+
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/** Starts the real server and talks to it over the network, as a browser would. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+class RunningAppTest {
+
+    @LocalServerPort
+    private int port;
+
+    @Test
+    void healthSaysUpWithoutDetails() throws Exception {
+        var response = get("/actuator/health");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo("{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}");
+    }
+
+    @Test
+    void otherManagementEndpointsAreNotExposed() throws Exception {
+        for (var endpoint : List.of("env", "beans", "configprops", "heapdump", "loggers", "modulith")) {
+            assertThat(get("/actuator/" + endpoint).statusCode()).as(endpoint).isEqualTo(404);
+        }
+    }
+
+    @Test
+    void theAppServesThePageAndItsScript() throws Exception {
+        var page = get("/");
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.body()).contains("<div id=\"root\">");
+
+        var script = Pattern.compile("src=\"(/assets/[^\"]+\\.js)\"").matcher(page.body());
+        assertThat(script.find()).as("a built script in the page").isTrue();
+        assertThat(get(script.group(1)).statusCode()).isEqualTo(200);
+    }
+
+    /** Until US-002 there is no real sign-in, so nobody else on the network may reach the app (DEBT-01). */
+    @Test
+    void onlyThisComputerCanConnect() throws Exception {
+        var otherAddresses = NetworkInterface.networkInterfaces()
+                .flatMap(NetworkInterface::inetAddresses)
+                .filter(Inet4Address.class::isInstance)
+                .filter(address -> !address.isLoopbackAddress())
+                .toList();
+        assumeThat(otherAddresses).as("a network address to try").isNotEmpty();
+
+        for (InetAddress address : otherAddresses) {
+            assertThatExceptionOfType(ConnectException.class).as(address.toString()).isThrownBy(() -> connect(address));
+        }
+    }
+
+    private void connect(InetAddress address) throws IOException {
+        try (var socket = new Socket()) {
+            socket.connect(new InetSocketAddress(address, port), 2_000);
+        }
+    }
+
+    private HttpResponse<String> get(String path) throws IOException, InterruptedException {
+        try (var client = HttpClient.newHttpClient()) {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).build();
+            return client.send(request, BodyHandlers.ofString());
+        }
+    }
+}

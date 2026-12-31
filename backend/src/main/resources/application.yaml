@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: dasurvia
+
+server:
+  # DEBT-01: there is no real sign-in until US-002, so only this computer may connect.
+  address: 127.0.0.1
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

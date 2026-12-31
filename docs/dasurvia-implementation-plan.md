@@ -6,8 +6,8 @@
 | Replaces | The draft master plan of 2026-12-22, called "the draft" below. It was rebuilt from planning notes of 30 November to 5 December 2026. The old file is in Git: `git show 49ce504:docs/dasurvia_draft_master_plan.md` |
 | Review of r4 | `dasurvia-implementation-plan-review.md`, kept as a record. **Where it and this plan differ, follow this plan** |
 | Method | `greenfield-software-engineering-playbook.md` v1.3, Phase 1 (planning with research). IDs follow its glossary |
-| Status | **READY_FOR_REVIEW. Implementation is not authorized.** Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 and §2.3 |
-| Evidence | Public documentation and registries, checked 2026-12-31 (§16). The booking table and tenant isolation rules were run on a throwaway Postgres, for r5 on version 18.7 (§7.4). No application code exists yet |
+| Status | **US-001 is authorized and in progress** (§9.1). Nothing else is authorized. Every decision is `PROPOSED` until you accept it. Accepted so far: §2.1 and §2.3 |
+| Evidence | Public documentation and registries, checked 2026-12-31 (§16). The booking table and tenant isolation rules were run on a throwaway Postgres, for r5 on version 18.7 (§7.4) |
 
 **Where to look.** The phases at a glance: §1. Your decisions: §2. What changed from the draft, and why: §3. What r5 changed: §3.7. What the product is not: §4.5. The first card to build: §9.1. What can wait: §12.
 
@@ -683,7 +683,8 @@ Latest releases read from npm, Maven Central, GitHub and nodejs.org on 2026-12-3
 | Modules | Spring Modulith 2.2 | 2.2.0 | Built against Boot 4.2 (EVD-04) |
 | Database | PostgreSQL 18 | 18.7 | 19 is out, but preview on Azure |
 | Migrations | Flyway, version managed by Boot | 13.15.0 | |
-| Page | React 19, TypeScript, Vite 8 | 19.3.1, 8.4.6 | Node 26 LTS, build only |
+| Page | React 19, TypeScript 7, Vite 8 | 19.3.1, 7.1.2, 8.4.6 | Node 26 LTS, build only. Maven downloads it, so the version is the same everywhere |
+| Page lint | Oxlint | 1.100.0 | `typescript-eslint` doesn't support TypeScript 7 yet |
 | Page libraries | React Router, TanStack Query, Tailwind CSS 4, shadcn/ui | 8.5.5, 5.109.0, 4.3.5 | React Hook Form and Zod arrive in US-004. **Zustand dropped** until something needs it |
 | Tests | JUnit, Testcontainers 2, Vitest, Playwright, k6 | Testcontainers 2.0.5, Vitest 5.1.2, Playwright 1.66.1 | React Testing Library with Vitest, for page components |
 | Local sign-in | Keycloak 26 | 26.8.4 | |
@@ -867,6 +868,13 @@ Sizes are relative: S, M or L.
 ```
 
 **Four checkpoints.** Still one card, with a pause to review after each: (1) project and pipeline, (2) database, roles and race tests, (3) booking API, (4) page and browser tests.
+
+| Checkpoint | State |
+|---|---|
+| 1. Project and pipeline | Built, reviewed and approved 2026-12-31. The pipeline hasn't run on GitHub, because nothing is pushed |
+| 2. Database, roles and race tests | In progress |
+| 3. Booking API | Not started |
+| 4. Page and browser tests | Not started |
 
 **Work inside this card**
 
@@ -1437,5 +1445,5 @@ after this card.
 | Product and scope (G0 to G2) | Ready for your review |
 | Architecture (G3) | Ready for your review. CLR-06 depends on SPK-01 |
 | Delivery plan (G4) | Ready for your review |
-| Build US-001 (G5) | **Not authorized** |
+| Build US-001 (G5) | **Authorized 2026-12-31**, on your computer only |
 | Spend on Azure (US-003) | **Not authorized** |
