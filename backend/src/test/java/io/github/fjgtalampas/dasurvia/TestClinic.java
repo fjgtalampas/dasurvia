@@ -46,6 +46,10 @@ public record TestClinic(
         return id;
     }
 
+    public String slug() {
+        return "test-" + id;
+    }
+
     public long appointments() {
         return count("appointment");
     }

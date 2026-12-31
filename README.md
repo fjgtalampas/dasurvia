@@ -4,9 +4,9 @@ Appointment scheduling for small therapy clinics. The front desk books visits
 without double-booking anyone, and several clinics share one system without
 seeing each other's data. All data is made up.
 
-**Status:** in development. The database and the booking rules that prevent double
-booking work and are tested. The API and the booking page come next. The full plan
-is in
+**Status:** in development. The booking API works, and refuses double bookings. The
+booking page comes next. The API is described in [api/openapi.yaml](api/openapi.yaml),
+and the full plan is in
 [docs/dasurvia-implementation-plan.md](docs/dasurvia-implementation-plan.md).
 
 ## Run it
@@ -41,6 +41,14 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
 To run only the race tests: `./mvnw test -Dtest=BookingServiceTest`.
+
+## Try the API
+
+With the app running, this shows what can be booked at the first sample clinic:
+
+```bash
+curl http://127.0.0.1:8080/api/v1/orgs/alon-rehab/booking-options
+```
 
 ## Work on the page
 

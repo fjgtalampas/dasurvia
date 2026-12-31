@@ -5,23 +5,22 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.UUID;
 
-/** What staff ask for. The request key is new for each booking and the same for each retry of it (INV-06). */
+/**
+ * What staff ask for. The start is a time at the branch, as staff type it (BR-01). The request key is new for each
+ * booking and the same for each retry of it (INV-06).
+ */
 public record BookingRequest(
         UUID requestKey,
         UUID branchId,
         UUID practitionerId,
         UUID clientId,
         UUID serviceId,
-        Instant startsAt,
+        LocalDateTime startsAt,
         Duration length) {
-
-    Instant endsAt() {
-        return startsAt.plus(length);
-    }
 
     /** Tells a real retry from the same key used for something else. Covers the sender and every detail. */
     String fingerprint(Actor sender) {

@@ -3,6 +3,7 @@ package io.github.fjgtalampas.dasurvia.scheduling;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.fjgtalampas.dasurvia.TestClinic;
+import io.github.fjgtalampas.dasurvia.TestClock;
 import io.github.fjgtalampas.dasurvia.TestDatabase;
 import io.github.fjgtalampas.dasurvia.audit.Actor;
 import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Booked;
@@ -10,6 +11,7 @@ import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Reason;
 import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Refused;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -32,12 +35,14 @@ import org.springframework.test.context.DynamicPropertySource;
  * deadlocks for minutes, so the time limit is part of the test.
  */
 @Timeout(30)
+@Import(TestClock.Config.class)
 @SpringBootTest(webEnvironment = WebEnvironment.NONE)
 class BookingServiceTest {
 
     private static final int AT_ONCE = 20;
     private static final int ROUNDS = 25;
-    private static final Instant NINE = Instant.parse("2027-01-04T01:00:00Z"); // 9:00 AM in Manila
+    private static final LocalDateTime NINE = LocalDateTime.of(2027, 1, 4, 9, 0);
+    private static final Instant NINE_IN_MANILA = Instant.parse("2027-01-04T01:00:00Z");
     private static final Duration HOUR = Duration.ofHours(1);
     private static final Duration HALF_HOUR = Duration.ofMinutes(30);
 
@@ -64,8 +69,8 @@ class BookingServiceTest {
         var booked = (Booked) book(request);
 
         assertThat(booked.created()).isTrue();
-        assertThat(booked.appointment().startsAt()).isEqualTo(NINE);
-        assertThat(booked.appointment().endsAt()).isEqualTo(NINE.plus(Duration.ofMinutes(90)));
+        assertThat(booked.appointment().startsAt()).isEqualTo(NINE_IN_MANILA);
+        assertThat(booked.appointment().endsAt()).isEqualTo(NINE_IN_MANILA.plus(Duration.ofMinutes(90)));
         assertThat(booked.appointment().serviceName()).isEqualTo("Therapy");
         assertThat(booked.appointment().status()).isEqualTo("BOOKED");
         assertThat(clinic.appointments()).isEqualTo(1);
@@ -80,8 +85,8 @@ class BookingServiceTest {
                 .containsEntry("action", "APPOINTMENT_BOOKED")
                 .containsEntry("appointment_id", booked.appointment().id())
                 .containsEntry("new_status", "BOOKED")
-                .containsEntry("new_starts_at", java.sql.Timestamp.from(NINE))
-                .containsEntry("new_ends_at", java.sql.Timestamp.from(NINE.plus(Duration.ofMinutes(90))))
+                .containsEntry("new_starts_at", java.sql.Timestamp.from(NINE_IN_MANILA))
+                .containsEntry("new_ends_at", java.sql.Timestamp.from(NINE_IN_MANILA.plus(Duration.ofMinutes(90))))
                 .containsEntry("request_key", request.requestKey());
     }
 
@@ -332,11 +337,11 @@ class BookingServiceTest {
         return clinic.clients().get(number);
     }
 
-    private BookingRequest request(UUID practitioner, UUID client, Instant start, Duration length) {
+    private BookingRequest request(UUID practitioner, UUID client, LocalDateTime start, Duration length) {
         return request(clinic, practitioner, client, start, length);
     }
 
-    private static BookingRequest request(TestClinic at, UUID practitioner, UUID client, Instant start, Duration length) {
+    private static BookingRequest request(TestClinic at, UUID practitioner, UUID client, LocalDateTime start, Duration length) {
         return new BookingRequest(UUID.randomUUID(), at.branch(), practitioner, client, at.therapy(), start, length);
     }
 

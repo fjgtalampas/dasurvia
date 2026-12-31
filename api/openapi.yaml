@@ -1,0 +1,223 @@
+openapi: 3.1.0
+info:
+  title: Dasurvia API
+  version: 1.0.0
+  description: >
+    The clinic is always in the address. A clinic you can't use answers 404, the same as one that doesn't exist.
+    Dates and times are entered in the branch's own time zone. Answers show them with that zone's offset.
+servers:
+  - url: http://127.0.0.1:8080
+
+paths:
+  /api/v1/orgs/{slug}/booking-options:
+    get:
+      operationId: getBookingOptions
+      summary: What the booking form can offer
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          description: The clinic's branches, practitioners, services and clients
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingOptions" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/orgs/{slug}/appointments:
+    get:
+      operationId: listAppointments
+      summary: One branch's appointments for one day, earliest first
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - name: branch
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          required: true
+          description: A day at the branch
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: The day, which may be empty
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: bookAppointment
+      summary: Book an appointment
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: New for each booking, and the same for each retry of it
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingInput" }
+      responses:
+        "201":
+          description: Booked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "200":
+          description: This request was already carried out. The appointment as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+
+components:
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: The clinic's short name
+      schema: { type: string }
+
+  responses:
+    Problem:
+      description: What went wrong (RFC 9457). Programs read `code`, people read `detail`
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    BookingInput:
+      type: object
+      additionalProperties: false
+      required: [branchId, practitionerId, clientId, serviceId, date, startTime, lengthMinutes]
+      properties:
+        branchId: { type: string, format: uuid }
+        practitionerId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid }
+        date:
+          type: string
+          format: date
+          description: From today at the branch, up to 12 months ahead
+        startTime:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: On the hour or half hour, 24-hour clock
+          examples: ["09:30"]
+        lengthMinutes:
+          type: integer
+          description: 5 to 480, in steps of 5. The visit must end by midnight
+
+    Appointment:
+      type: object
+      additionalProperties: false
+      required: [id, startsAt, endsAt, client, practitioner, service, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time, examples: ["2027-01-04T09:00:00+08:00"] }
+        endsAt: { type: string, format: date-time }
+        client: { $ref: "#/components/schemas/Named" }
+        practitioner: { $ref: "#/components/schemas/Named" }
+        service:
+          description: The name is the one the service had when the visit was booked
+          $ref: "#/components/schemas/Named"
+        status: { type: string, enum: [BOOKED, CHECKED_IN, COMPLETED, CANCELLED, NO_SHOW] }
+        version: { type: integer }
+
+    DayList:
+      type: object
+      additionalProperties: false
+      required: [date, appointments]
+      properties:
+        date: { type: string, format: date }
+        appointments:
+          type: array
+          items: { $ref: "#/components/schemas/Appointment" }
+
+    BookingOptions:
+      type: object
+      additionalProperties: false
+      required: [clinicName, branches, practitioners, services, clients]
+      properties:
+        clinicName: { type: string }
+        branches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, timeZone, today, lastBookableDate]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              timeZone: { type: string, examples: [Asia/Manila] }
+              today: { type: string, format: date }
+              lastBookableDate: { type: string, format: date }
+        practitioners:
+          type: array
+          items: { $ref: "#/components/schemas/Named" }
+        services:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, usualMinutes]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              usualMinutes: { type: integer }
+        clients:
+          type: array
+          items: { $ref: "#/components/schemas/Named" }
+
+    Named:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [title, status, detail, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code:
+          type: string
+          enum: [slot_taken, client_busy, key_reused, not_found, validation_failed, internal_error]
+        errors:
+          type: array
+          description: Which parts of the request to correct
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, reason]
+            properties:
+              field: { type: string }
+              reason:
+                type: string
+                enum:
+                  - missing_or_malformed
+                  - not_found
+                  - start_not_on_half_hour
+                  - time_does_not_exist
+                  - length_not_allowed
+                  - past_midnight
+                  - day_too_early
+                  - day_too_late

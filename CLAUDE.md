@@ -27,7 +27,10 @@ history.
 ## Conventions
 
 - Say "client", never "patient".
-- Modules: `identity`, `clinic`, `clients`, `scheduling`, `audit`, `database`. Each `package-info.java` lists what its module may use.
+- Modules: `identity`, `clinic`, `clients`, `scheduling`, `audit`, `database`, `web`. Each `package-info.java` lists what its module may use.
+- `api/openapi.yaml` is written by hand and changes together with the code. `BookingApiTest` checks real answers against it.
+- Errors are raised as `ApiProblem` with a stable code. Never repeat a value from the request in an error.
+- Rules that depend on today's date run after the request key lookup, or a retry after midnight would fail.
 - Tests use real PostgreSQL and a controllable clock.
 - Words shown on the page live in `frontend/src/text.ts`.
 - GitHub Actions are pinned to a full commit SHA.

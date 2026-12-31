@@ -458,7 +458,7 @@ Undoing a no-show can fail, because the freed time may already be booked. The us
 
 | ID | Decision | Why | Not chosen |
 |---|---|---|---|
-| DEC-01 | **Modular monolith** with Spring Modulith. Four modules at first: `identity`, `clinic`, `clients`, `scheduling`. Two small modules are shared: `audit`, and `database`, which holds the clinic wrapper (INV-13) and is the only one that may open a connection | One deployable, with boundaries checked by a test. A worker can be split out in US-025 | Microservices: no need for them |
+| DEC-01 | **Modular monolith** with Spring Modulith. Four modules at first: `identity`, `clinic`, `clients`, `scheduling`. Three small modules are shared: `audit`, `database`, which holds the clinic wrapper (INV-13) and is the only one that may open a connection, and `web`, which gives every error the same form | One deployable, with boundaries checked by a test. A worker can be split out in US-025 | Microservices: no need for them |
 | DEC-02 | **PostgreSQL 18**, Flyway migrations, JPA for ordinary records, SQL for open times and booking. US-001 has no ordinary records to edit, so JPA arrives with the first card that does | JPA suits simple records. Booking needs exact control of locks | PostgreSQL 19: preview on Azure |
 | DEC-03 | **Shared tables with row-level security.** Every tenant table has `organization_id` and a policy. The setting is made once per transaction, in one place, and a missing setting is an error (INV-13) | Two independent barriers. A forgotten filter returns nothing instead of another clinic's data | A schema or database per clinic: many more migrations and connections. Application filters alone: one mistake leaks data |
 | DEC-04 | **The database refuses double bookings** with an exclusion constraint. The app locks the practitioner row first | Tested in §7.4. The constraint guarantees it, and the lock keeps it fast | Checking first and then inserting: it failed in all 100 test rounds |
@@ -520,7 +520,7 @@ sequenceDiagram
         else Key found, different details
             A-->>W: 422 key_reused
         else New request
-            A->>D: Check practitioner, service and client are still valid
+            A->>D: Check practitioner, service and client are still valid, then the date rules
             A->>D: Insert appointment
             alt Time already taken
                 D-->>A: 23P01
@@ -540,7 +540,7 @@ sequenceDiagram
     end
 ```
 
-If the answer is lost on the way back, the page sends the same request key again and gets the same appointment. If that appointment has since been moved or cancelled, the answer shows it as it is now. A retry never creates it again and adds no history record.
+If the answer is lost on the way back, the page sends the same request key again and gets the same appointment. If that appointment has since been moved or cancelled, the answer shows it as it is now. A retry never creates it again and adds no history record. The date rules run after the key lookup for the same reason: a booking made just before midnight must still be found by a retry just after it.
 
 **After any database error, the transaction is finished.** PostgreSQL refuses every later statement in it (`25P02`). So each retry or second look starts a new transaction, sets the clinic again, and sits outside the method that failed.
 
@@ -653,11 +653,12 @@ The app never holds another role's password, on your computer either.
 |---|---|
 | Address | `/api/v1/orgs/{slug}/…`. The clinic is always visible in the address, so two tabs can show two clinics |
 | Not your clinic | `404`, the same as if it didn't exist. A wrong role inside your own clinic gets `403` |
-| Errors | RFC 9457 problem details with a stable `code`: `slot_taken`, `client_busy`, `room_taken`, `outside_hours`, `invalid_transition`, `stale_version`, `key_reused`, `validation_failed` |
+| Errors | RFC 9457 problem details with a stable `code`: `slot_taken`, `client_busy`, `room_taken`, `outside_hours`, `invalid_transition`, `stale_version`, `key_reused`, `validation_failed`, `not_found`, `internal_error`. `validation_failed` is a `400` and lists each field with a reason, such as `startTime` and `start_not_on_half_hour`. Values that were sent are never repeated |
+| Dates and times | Sent as the branch's own date and time (`2027-01-04`, `09:30`), because that's what staff type. Answers show the same time with its offset (`2027-01-04T09:30:00+08:00`), so they are exact too |
 | Editing | The page sends `If-Match` with the version it read. If someone else changed the record first: `412 stale_version` |
 | Retrying | `Idempotency-Key` header on every request that creates or changes something. The app saves a fingerprint of the sender and details. The same key and details return the first result. The same key with other details gets `422 key_reused`. Bookings and clients keep the key on their own row. A change to an existing appointment keeps it on its history record, and the key is checked before `If-Match`, so retrying a move that worked isn't reported as someone else's change |
 | Status changes | One endpoint per action, such as `POST …/appointments/{id}/check-in`. There is no "set status" endpoint |
-| Contract | An OpenAPI file in the repository. The page's types are generated from it, and CI fails if it and the code disagree |
+| Contract | An OpenAPI file in the repository. It's written by hand. The page's types are generated from it. Tests compare its operations with the code's and check every real request and answer against it, so CI fails if they disagree |
 | Lists | A day view is naturally limited. Client search returns 20 at a time |
 | Caching | Answers with clinic data are sent with `Cache-Control: no-store` |
 
@@ -875,17 +876,17 @@ Sizes are relative: S, M or L.
 |---|---|
 | 1. Project and pipeline | Built, reviewed and approved 2026-12-31. The pipeline hasn't run on GitHub, because nothing is pushed |
 | 2. Database, roles and race tests | Built, reviewed and approved 2026-12-31. Includes the booking sequence of §7.3, because the race tests need it |
-| 3. Booking API | In progress |
-| 4. Page and browser tests | Not started |
+| 3. Booking API | Built, reviewed and approved 2026-12-31 |
+| 4. Page and browser tests | In progress |
 
 **Work inside this card**
 
 - [x] **Project:** Maven wrapper, Spring Boot app, Vite app built into it, `compose.yaml`, README, `CLAUDE.md`, a health endpoint, and the US-001 rows of the pipeline in §8.3. Keep the README's licence notice (CLR-14).
 - [x] **Data:** migrations for organization, branch, practitioner, service, client, appointment and audit event. The migrator and app roles from §7.4. Row security on every clinic table. The app can add history records but not change or delete them.
-- [ ] **Rules:** `scheduling` module with BR-01 to BR-05, BR-15 and BR-16, the sequence in §7.3 and the lock order in §7.4. The transaction wrapper that sets the clinic (INV-13).
-- [ ] **API:** `GET …/appointments?branch=&date=`, `POST …/appointments`, and one endpoint for the form's choices.
+- [x] **Rules:** `scheduling` module with BR-01 to BR-05, BR-15 and BR-16, the sequence in §7.3 and the lock order in §7.4. The transaction wrapper that sets the clinic (INV-13).
+- [x] **API:** `GET …/appointments?branch=&date=`, `POST …/appointments`, and one endpoint for the form's choices.
 - [ ] **Page:** day list, previous and next day, booking form. States for loading, empty, error and time taken.
-- [ ] **Temporary sign-in:** a fixed local user for clinic 1. The app listens on `127.0.0.1` only. US-002 deletes it (DEBT-01).
+- [x] **Temporary sign-in:** a fixed local user for clinic 1. The app listens on `127.0.0.1` only. US-002 deletes it (DEBT-01).
 - [ ] **Tests:** TC-01, TC-02, TC-03 (b) and (c), TC-06, TC-08, TC-09, TC-12, TC-13, TC-14, TC-22, TC-23.
 
 **Accept when**
@@ -915,7 +916,7 @@ Sizes are relative: S, M or L.
 **Work inside this card**
 
 - [ ] **Local sign-in:** Keycloak in `compose.yaml` with sample users: front desk at clinic 1, front desk at clinic 2, and one person who belongs to both.
-- [ ] **Data:** `app_user` (identified by issuer and subject, never by email), `member` with a role, and session tables.
+- [ ] **Data:** `app_user` (identified by issuer and subject, never by email), `member` with a role, and session tables. PostgreSQL leaves row contents out of errors only where row security applies, so for `app_user` turn off `logServerErrorDetail` in the driver, or names could reach the logs.
 - [ ] **Finding my clinics:** this lookup runs before any clinic is chosen, so the normal policy would return nothing. `member` and `organization` get a second, read-only policy for the signed-in user's own clinics, which works only while no clinic is set (§7.4). Without it, the shortcut is to bypass row security, which breaks INV-10.
 - [ ] **Rules:** membership and role are read on **every** request, so removing someone works at once. Remove the temporary user.
 - [ ] **Session:** cookie that is `Secure`, `HttpOnly` and `SameSite`, with a `__Host-` name. CSRF protection. Proposed limits: 30 minutes idle, 12 hours in total. **Only a person's own actions count as activity.** Automatic refreshes don't extend the session.

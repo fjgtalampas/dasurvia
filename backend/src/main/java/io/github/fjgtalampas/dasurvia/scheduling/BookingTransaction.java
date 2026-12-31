@@ -2,14 +2,15 @@ package io.github.fjgtalampas.dasurvia.scheduling;
 
 import io.github.fjgtalampas.dasurvia.audit.Actor;
 import io.github.fjgtalampas.dasurvia.audit.AuditLog;
+import io.github.fjgtalampas.dasurvia.clinic.ClinicDirectory;
 import io.github.fjgtalampas.dasurvia.database.ClinicDatabase;
 import io.github.fjgtalampas.dasurvia.database.UuidV7;
 import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Booked;
+import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Invalid;
 import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Reason;
 import io.github.fjgtalampas.dasurvia.scheduling.BookingResult.Refused;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.time.OffsetDateTime;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,15 +20,16 @@ import org.springframework.stereotype.Component;
 @Component
 class BookingTransaction {
 
-    private static final String COLUMNS =
-            "id, branch_id, practitioner_id, client_id, service_id, service_name, starts_at, ends_at, status, version";
-
     private final ClinicDatabase database;
+    private final ClinicDirectory clinic;
     private final AuditLog audit;
+    private final Clock clock;
 
-    BookingTransaction(ClinicDatabase database, AuditLog audit) {
+    BookingTransaction(ClinicDatabase database, ClinicDirectory clinic, AuditLog audit, Clock clock) {
         this.database = database;
+        this.clinic = clinic;
         this.audit = audit;
+        this.clock = clock;
     }
 
     BookingResult book(Actor actor, BookingRequest request) {
@@ -47,7 +49,8 @@ class BookingTransaction {
         if (!clientExists) {
             return new Refused(Reason.UNKNOWN_CLIENT);
         }
-        if (!branchExists(request.branchId())) {
+        var branch = clinic.branch(request.branchId());
+        if (branch.isEmpty()) {
             return new Refused(Reason.UNKNOWN_BRANCH);
         }
         var serviceName = nameOfActiveService(request.serviceId());
@@ -55,7 +58,14 @@ class BookingTransaction {
             return new Refused(Reason.UNKNOWN_SERVICE);
         }
 
-        var appointment = insert(actor, request, serviceName.get());
+        // Also after looking for an earlier booking: a retry just after midnight must still find yesterday's.
+        var timeZone = branch.get().timeZone();
+        var brokenRules = BookingRules.check(request.startsAt(), request.length(), timeZone, clock.instant());
+        if (!brokenRules.isEmpty()) {
+            return new Invalid(brokenRules);
+        }
+
+        var appointment = insert(actor, request, serviceName.get(), timeZone);
         audit.appointmentBooked(
                 actor, appointment.id(), appointment.startsAt(), appointment.endsAt(), request.requestKey());
         return new Booked(appointment, true);
@@ -63,11 +73,12 @@ class BookingTransaction {
 
     /** What this request key already led to, as it is now. */
     Optional<BookingResult> findEarlier(Actor actor, BookingRequest request) {
-        return database.sql("SELECT request_fingerprint, " + COLUMNS
-                        + " FROM appointment WHERE organization_id = :clinicId AND request_key = :requestKey")
+        return database.sql("SELECT a.request_fingerprint, " + AppointmentRows.COLUMNS + " FROM appointment a "
+                        + AppointmentRows.NAMES
+                        + " WHERE a.organization_id = :clinicId AND a.request_key = :requestKey")
                 .param("requestKey", request.requestKey())
-                .<BookingResult>query((row, _) -> row.getString("request_fingerprint").equals(request.fingerprint(actor))
-                        ? new Booked(appointment(row), false)
+                .<BookingResult>query((row, number) -> row.getString("request_fingerprint").equals(request.fingerprint(actor))
+                        ? new Booked(AppointmentRows.read(row, number), false)
                         : new Refused(Reason.KEY_REUSED))
                 .optional();
     }
@@ -89,14 +100,6 @@ class BookingTransaction {
                 .isPresent();
     }
 
-    private boolean branchExists(UUID id) {
-        return database.sql("SELECT id FROM branch WHERE organization_id = :clinicId AND id = :id")
-                .param("id", id)
-                .query(UUID.class)
-                .optional()
-                .isPresent();
-    }
-
     private Optional<String> nameOfActiveService(UUID id) {
         return database.sql("SELECT name FROM service WHERE organization_id = :clinicId AND id = :id AND active")
                 .param("id", id)
@@ -104,16 +107,19 @@ class BookingTransaction {
                 .optional();
     }
 
-    private Appointment insert(Actor actor, BookingRequest request, String serviceName) {
+    private Appointment insert(Actor actor, BookingRequest request, String serviceName, ZoneId timeZone) {
+        var startsAt = request.startsAt().atZone(timeZone).toInstant();
         return database.sql(
                         """
-                        INSERT INTO appointment (organization_id, id, branch_id, practitioner_id, client_id, service_id,
+                        WITH a AS (
+                          INSERT INTO appointment (organization_id, id, branch_id, practitioner_id, client_id, service_id,
                             service_name, request_key, request_fingerprint, starts_at, ends_at)
-                        VALUES (:clinicId, :id, :branchId, :practitionerId, :clientId, :serviceId,
+                          VALUES (:clinicId, :id, :branchId, :practitionerId, :clientId, :serviceId,
                             :serviceName, :requestKey, :fingerprint, :startsAt, :endsAt)
-                        RETURNING
+                          RETURNING *)
+                        SELECT
                         """
-                                + COLUMNS)
+                                + AppointmentRows.COLUMNS + " FROM a " + AppointmentRows.NAMES)
                 .param("id", UuidV7.next())
                 .param("branchId", request.branchId())
                 .param("practitionerId", request.practitionerId())
@@ -122,23 +128,9 @@ class BookingTransaction {
                 .param("serviceName", serviceName)
                 .param("requestKey", request.requestKey())
                 .param("fingerprint", request.fingerprint(actor))
-                .param("startsAt", request.startsAt().atOffset(ZoneOffset.UTC))
-                .param("endsAt", request.endsAt().atOffset(ZoneOffset.UTC))
-                .query((row, _) -> appointment(row))
+                .param("startsAt", startsAt.atOffset(ZoneOffset.UTC))
+                .param("endsAt", startsAt.plus(request.length()).atOffset(ZoneOffset.UTC))
+                .query(AppointmentRows::read)
                 .single();
-    }
-
-    private static Appointment appointment(ResultSet row) throws SQLException {
-        return new Appointment(
-                row.getObject("id", UUID.class),
-                row.getObject("branch_id", UUID.class),
-                row.getObject("practitioner_id", UUID.class),
-                row.getObject("client_id", UUID.class),
-                row.getObject("service_id", UUID.class),
-                row.getString("service_name"),
-                row.getObject("starts_at", OffsetDateTime.class).toInstant(),
-                row.getObject("ends_at", OffsetDateTime.class).toInstant(),
-                row.getString("status"),
-                row.getInt("version"));
     }
 }

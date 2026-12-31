@@ -20,6 +20,7 @@
   <properties>
     <java.version>25</java.version>
     <spring-modulith.version>2.2.0</spring-modulith.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
     <!-- Node only builds the page. Maven downloads it, so nobody installs it by hand. -->
     <node.version>v26.15.1</node.version>
@@ -75,6 +76,13 @@
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-database-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Checks real answers against api/openapi.yaml. -->
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>${json-schema-validator.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>

@@ -1,5 +1,7 @@
 package io.github.fjgtalampas.dasurvia.scheduling;
 
+import java.util.List;
+
 /** How a booking request ended. */
 public sealed interface BookingResult {
 
@@ -8,6 +10,9 @@ public sealed interface BookingResult {
 
     /** Nothing was saved. */
     record Refused(Reason reason) implements BookingResult {}
+
+    /** Nothing was saved, because the request breaks one or more rules. */
+    record Invalid(List<BrokenRule> rules) implements BookingResult {}
 
     enum Reason {
         SLOT_TAKEN,

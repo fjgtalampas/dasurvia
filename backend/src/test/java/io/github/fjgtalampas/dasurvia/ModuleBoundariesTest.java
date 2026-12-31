@@ -17,7 +17,7 @@ class ModuleBoundariesTest {
     @Test
     void theAppHasTheModulesFromThePlan() {
         assertThat(modules.stream().map(ApplicationModule::getIdentifier).map(Object::toString))
-                .containsExactlyInAnyOrder("identity", "clinic", "clients", "scheduling", "audit", "database");
+                .containsExactlyInAnyOrder("identity", "clinic", "clients", "scheduling", "audit", "database", "web");
     }
 
     @Test

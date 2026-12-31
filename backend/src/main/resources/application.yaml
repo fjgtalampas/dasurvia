@@ -5,11 +5,25 @@ spring:
     url: ${DASURVIA_DB_URL:jdbc:postgresql://127.0.0.1:5432/dasurvia}
     username: ${DASURVIA_DB_USER:dasurvia_app}
     password: ${DASURVIA_DB_PASSWORD:local-only-app}
+  jackson:
+    deserialization:
+      # A missing field is an error, and 45.5 minutes is not 45.
+      fail-on-missing-creator-properties: true
+      fail-on-null-creator-properties: true
+      fail-on-null-for-primitives: true
+      accept-float-as-int: false
 
 server:
   # DEBT-01: there is no real sign-in until US-002, so only this computer may connect.
   address: 127.0.0.1
   port: 8080
+
+dasurvia:
+  # DEBT-01: the one user until US-002, at the first sample clinic.
+  temporary-user:
+    id: 0194c000-0000-7000-8000-000900000001
+    clinic-id: 0194c000-0000-7000-8000-000000000001
+    clinic-slug: alon-rehab
 
 management:
   endpoints:
