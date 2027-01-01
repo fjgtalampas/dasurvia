@@ -5,6 +5,7 @@ info:
   description: >
     The clinic is always in the address. A clinic you can't use answers 404, the same as one that doesn't exist.
     Dates and times are entered in the branch's own time zone. Answers show them with that zone's offset.
+    A method that an address doesn't have answers 405, as a Problem with the code `validation_failed`.
 servers:
   - url: http://127.0.0.1:8080
 
@@ -22,6 +23,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BookingOptions" }
         "404": { $ref: "#/components/responses/Problem" }
+        "406": { $ref: "#/components/responses/NotJson" }
         "500": { $ref: "#/components/responses/Problem" }
 
   /api/v1/orgs/{slug}/appointments:
@@ -47,6 +49,7 @@ paths:
               schema: { $ref: "#/components/schemas/DayList" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "406": { $ref: "#/components/responses/NotJson" }
         "500": { $ref: "#/components/responses/Problem" }
     post:
       operationId: bookAppointment
@@ -76,7 +79,9 @@ paths:
               schema: { $ref: "#/components/schemas/Appointment" }
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "406": { $ref: "#/components/responses/NotJson" }
         "409": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/NotJson" }
         "422": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
 
@@ -92,6 +97,12 @@ components:
   responses:
     Problem:
       description: What went wrong (RFC 9457). Programs read `code`, people read `detail`
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+    NotJson:
+      description: The request was sent as something other than JSON (415), or doesn't accept JSON back (406)
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

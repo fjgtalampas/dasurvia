@@ -79,6 +79,14 @@ class RunningAppTest {
         }
     }
 
+    /** "%61" is another way to write "a", and the server answers it all the same. */
+    @Test
+    void clinicDataIsNeverKeptHoweverTheAddressIsWritten() throws Exception {
+        for (var path : List.of("/api/v1/orgs/any-name/booking-options", "/%61pi/v1/orgs/any-name/booking-options")) {
+            assertThat(get(path).headers().firstValue("Cache-Control")).as(path).contains("no-store");
+        }
+    }
+
     /** Until US-002 there is no real sign-in, so nobody else on the network may reach the app (DEBT-01). */
     @Test
     void onlyThisComputerCanConnect() throws Exception {

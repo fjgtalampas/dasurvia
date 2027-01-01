@@ -7,8 +7,11 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import tools.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.util.StdConverter;
 
 /** The JSON of the booking endpoints, as described in api/openapi.yaml. */
 final class BookingApi {
@@ -33,8 +36,8 @@ final class BookingApi {
             UUID practitionerId,
             UUID clientId,
             UUID serviceId,
-            LocalDate date,
-            LocalTime startTime,
+            @JsonDeserialize(converter = DateAsText.class) LocalDate date,
+            @JsonDeserialize(converter = TimeAsText.class) LocalTime startTime,
             Integer lengthMinutes) {
 
         BookingRequest withKey(UUID requestKey) {
@@ -46,6 +49,24 @@ final class BookingApi {
                     serviceId,
                     LocalDateTime.of(date, startTime),
                     Duration.ofMinutes(lengthMinutes));
+        }
+    }
+
+    // Without these, Jackson also reads a list such as [2027, 1, 4], and no setting turns that off.
+
+    static final class DateAsText extends StdConverter<String, LocalDate> {
+        @Override
+        public LocalDate convert(String text) {
+            return LocalDate.parse(text);
+        }
+    }
+
+    static final class TimeAsText extends StdConverter<String, LocalTime> {
+        private static final DateTimeFormatter HOUR_AND_MINUTE = DateTimeFormatter.ofPattern("HH:mm");
+
+        @Override
+        public LocalTime convert(String text) {
+            return LocalTime.parse(text, HOUR_AND_MINUTE);
         }
     }
 

@@ -33,11 +33,10 @@ class ModuleBoundariesTest {
                 .resideOutsideOfPackage("..dasurvia.database..")
                 .should()
                 .dependOnClassesThat()
-                .haveFullyQualifiedName("org.springframework.jdbc.core.simple.JdbcClient")
-                .orShould()
-                .dependOnClassesThat()
-                .haveNameMatching("javax\\.sql\\..*|java\\.sql\\.(Connection|DriverManager)|.*\\.JdbcTemplate"
-                        + "|.*\\.NamedParameterJdbcTemplate|org\\.springframework\\.transaction\\..*")
+                // All of Spring's JDBC, except the statement that ClinicDatabase hands out and the queries it leads to.
+                .haveNameMatching("org\\.springframework\\.jdbc\\.(?!core\\.simple\\.JdbcClient\\$).*"
+                        + "|org\\.springframework\\.transaction\\..*"
+                        + "|javax\\.sql\\..*|java\\.sql\\.(Connection|DriverManager)")
                 .check(new ClassFileImporter()
                         .withImportOption(new ImportOption.DoNotIncludeTests())
                         .importPackagesOf(DasurviaApplication.class));

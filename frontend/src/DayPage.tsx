@@ -93,9 +93,9 @@ export function DayPage() {
         {news}
       </p>
 
-      {failed ? (
-        <div role="alert" className="rounded-lg border border-red-700 bg-red-50 p-4 text-red-900">
-          <p className="mb-3">{text.loadFailed}</p>
+      {failed && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-700 bg-red-50 p-4 text-red-900">
+          <p className="mb-3">{day.data ? text.refreshFailed : text.loadFailed}</p>
           <button
             type="button"
             onClick={() => failed.refetch()}
@@ -104,10 +104,11 @@ export function DayPage() {
             {text.tryAgain}
           </button>
         </div>
-      ) : day.data ? (
+      )}
+      {day.data ? (
         <Visits visits={day.data.appointments} />
       ) : (
-        <p className="p-4 text-stone-600">{text.loading}</p>
+        !failed && <p className="p-4 text-stone-600">{text.loading}</p>
       )}
 
       {branch && date && !canBook && (
@@ -115,16 +116,19 @@ export function DayPage() {
           {text.bookableDays(showDate(branch.today), showDate(branch.lastBookableDate))}
         </p>
       )}
-      {formIsOpen && canBook && options.data && (
-        <BookingForm
-          slug={slug}
-          branchId={branch.id}
-          date={date}
-          options={options.data}
-          onBooked={booked}
-          onRefused={refreshDays}
-          onClose={closeForm}
-        />
+      {formIsOpen && branch && date && options.data && (
+        // Only hidden on a day that can't be booked, so what was typed is still there on the way back.
+        <div hidden={!canBook}>
+          <BookingForm
+            slug={slug}
+            branchId={branch.id}
+            date={date}
+            options={options.data}
+            onBooked={booked}
+            onRefused={refreshDays}
+            onClose={closeForm}
+          />
+        </div>
       )}
     </main>
   )

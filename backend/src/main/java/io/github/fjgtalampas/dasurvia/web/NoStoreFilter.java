@@ -15,7 +15,8 @@ class NoStoreFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        // Not getRequestURI(), which still has "%61pi" where the address means "api".
+        return !request.getServletPath().startsWith("/api/");
     }
 
     @Override

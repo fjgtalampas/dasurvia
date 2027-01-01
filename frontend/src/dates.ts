@@ -5,7 +5,8 @@
 
 const DAY = 24 * 60 * 60 * 1000
 
-const dateParts = new Intl.DateTimeFormat('en-GB', {
+// American names, because British ones shorten September to "Sept" in some browsers. showDate decides the order.
+const dateParts = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',

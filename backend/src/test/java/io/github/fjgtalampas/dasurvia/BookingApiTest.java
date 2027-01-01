@@ -12,6 +12,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -291,6 +292,28 @@ class BookingApiTest {
         }
     }
 
+    /** The contract wants text for dates and times, and a whole number for the length. Nothing else is guessed. */
+    @Test
+    void aValueOfTheWrongKindIsRefusedInsteadOfGuessed() {
+        for (var wrong : List.<Map.Entry<String, Object>>of(
+                Map.entry("date", 20823),
+                Map.entry("date", List.of(2027, 4, 4)),
+                Map.entry("date", "2027-01-06T23:00:00Z"),
+                Map.entry("startTime", List.of(9, 0)),
+                Map.entry("startTime", "09:00:00"),
+                Map.entry("lengthMinutes", "30"),
+                Map.entry("lengthMinutes", true),
+                new AbstractMap.SimpleEntry<>("date", null),
+                new AbstractMap.SimpleEntry<>("startTime", null))) {
+            var body = booking("09:00", 60).with(wrong.getKey(), wrong.getValue()).json();
+
+            var answer = send("POST", APPOINTMENTS, MINE.slug(), "", UUID.randomUUID().toString(), body);
+
+            assertThat(answer.status()).as(wrong.toString()).isEqualTo(400);
+            assertThat(errors(answer)).as(wrong.toString()).containsExactly(wrong.getKey() + " missing_or_malformed");
+        }
+    }
+
     @Test
     void theRequestKeyIsRequired() {
         for (var key : new String[] {null, "not-a-key"}) {
@@ -327,6 +350,37 @@ class BookingApiTest {
     }
 
     // Contract
+
+    @Test
+    void theWrongMethodOrFormatIsAnsweredAsTheContractSays() throws Exception {
+        var day = "?branch=" + MINE.branch() + "&date=" + this.day;
+        assertWrongFormat(406, "GET", OPTIONS, "", "Accept", "application/xml");
+        assertWrongFormat(406, "GET", APPOINTMENTS, day, "Accept", "application/xml");
+        assertWrongFormat(406, "POST", APPOINTMENTS, "", "Accept", "application/xml");
+        assertWrongFormat(415, "POST", APPOINTMENTS, "", "Content-Type", "text/plain");
+        assertWrongFormat(405, "PUT", APPOINTMENTS, "", "Content-Type", "application/json");
+        assertThat(dayList()).isEmpty();
+    }
+
+    private void assertWrongFormat(int status, String method, String path, String query, String header, String value)
+            throws Exception {
+        var request = HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + path.replace("{slug}", MINE.slug()) + query))
+                .method(method, BodyPublishers.ofString(booking("09:00", 60).json()))
+                .header("Idempotency-Key", UUID.randomUUID().toString());
+        if (!header.equals("Content-Type")) {
+            request.header("Content-Type", "application/json");
+        }
+        var response = HTTP.send(request.header(header, value).build(), BodyHandlers.ofString());
+        var what = method + " " + path + " with " + value;
+        assertThat(response.statusCode()).as(what).isEqualTo(status);
+        assertThat(JSON.readTree(response.body()).at("/code").asString()).as(what).isEqualTo("validation_failed");
+        // A method the contract doesn't have can't be looked up in it.
+        if (status != 405) {
+            var type = response.headers().firstValue("Content-Type").orElse("none");
+            ApiContract.checkAnswer(method, path, status, type, response.body());
+        }
+    }
 
     @Test
     void theCodeAndTheContractDescribeTheSameOperations() {

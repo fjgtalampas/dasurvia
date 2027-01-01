@@ -12,6 +12,10 @@ spring:
           # Browsers keep the page but ask each time whether it changed.
           no-cache: true
   jackson:
+    # Refuse a value of the wrong kind, such as a number for a date or "30" for a length, instead of guessing.
+    default-leniency: false
+    mapper:
+      allow-coercion-of-scalars: false
     deserialization:
       # A missing field is an error, and 45.5 minutes is not 45.
       fail-on-missing-creator-properties: true

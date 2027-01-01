@@ -31,6 +31,7 @@ export function BookingForm({ slug, branchId, date, options, onBooked, onRefused
   const sending = useRef(false)
   const lastRequest = useRef({ details: '', key: '' })
   const details = { ...values, branchId, date, lengthMinutes: Number(values.lengthMinutes) }
+  const stillShows = (sent: BookingInput) => JSON.stringify(sent) === JSON.stringify(details)
 
   useEffect(() => form.current?.querySelector('select')?.focus(), [])
 
@@ -42,7 +43,7 @@ export function BookingForm({ slug, branchId, date, options, onBooked, onRefused
     onSuccess: (visit, sent) => {
       onBooked(visit)
       // A late answer must not close a form that has been cancelled or changed since.
-      if (form.current && JSON.stringify(sent.details) === JSON.stringify(details)) onClose()
+      if (form.current && stillShows(sent.details)) onClose()
     },
     onError: () => {
       // Not returned, or the message would wait for the list to refresh.
@@ -52,8 +53,8 @@ export function BookingForm({ slug, branchId, date, options, onBooked, onRefused
       sending.current = false
     },
   })
-  // A message about one day says nothing about the next.
-  const complaint = booking.error && booking.variables.details.date === date ? explain(booking.error) : undefined
+  // A message about one day or time says nothing about the next.
+  const complaint = booking.error && stillShows(booking.variables.details) ? explain(booking.error) : undefined
 
   function submit(event: FormEvent) {
     event.preventDefault()

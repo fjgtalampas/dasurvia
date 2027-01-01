@@ -115,7 +115,7 @@ test('when the server hangs, the page says so and pressing Book again is safe', 
   await day.submit()
   await expect(day.form.getByRole('alert')).toContainText("won't be booked twice", { timeout: 15_000 })
   // The list was asked for again, and that hangs too.
-  await expect(page.getByText("The day couldn't be loaded.")).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText("The list couldn't be refreshed")).toBeVisible({ timeout: 15_000 })
 
   hanging = false
   await day.submit()
@@ -258,6 +258,43 @@ test('loading, a failure and trying again are all shown', async ({ day, page }) 
   await expect(page.getByText('No visits on this day.')).toBeVisible()
 })
 
+test('a failed refresh keeps the list and says it may be old', async ({ day, page }) => {
+  await day.someoneElseBooks({ client: 'Client 1', with: 'Ana', startTime: '09:00', lengthMinutes: 60 })
+  await day.open()
+  await expect(day.visits).toHaveCount(1)
+  await day.openForm()
+  await day.fill({ client: 'Client 2', service: 'Therapy', with: 'Ana', time: '11:00 AM' })
+  let failing = true
+  await page.route(api, (route) =>
+    failing && route.request().method() === 'GET' ? route.abort() : route.fallback(),
+  )
+  await day.submit()
+
+  await expect(page.getByRole('status')).toContainText('Booked: Client 2')
+  await expect(page.getByRole('alert')).toContainText("The list couldn't be refreshed, so it may be out of date.")
+  await expect(day.visits).toHaveCount(1)
+  await expectAccessible(page)
+
+  failing = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(day.visits).toHaveCount(2)
+  await expect(page.getByRole('alert')).toBeHidden()
+})
+
+test('looking at a day that cannot be booked keeps what I typed', async ({ day, page }) => {
+  await day.open('2026-12-31')
+  await day.openForm()
+  await day.fill({ client: 'Client 2', service: 'Assessment', with: 'Ben', time: '11:00 AM', length: '45' })
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByText('Visits can be booked from')).toBeVisible()
+  await expect(day.form).toBeHidden()
+
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await expect(day.form.getByLabel('Client').locator('option:checked')).toHaveText('Client 2')
+  await expect(day.form.getByLabel('Time').locator('option:checked')).toHaveText('11:00 AM')
+  await expect(day.form.getByLabel('Length in minutes')).toHaveValue('45')
+})
+
 test('the day is in the address, and I can move between days', async ({ day, page }) => {
   await day.open('2027-01-31')
   await expect(page.getByRole('heading', { name: 'Sun, 31 Jan 2027' })).toBeVisible()
@@ -291,7 +328,7 @@ test('another clinic looks like one that does not exist', async ({ day, page }) 
   await expectAccessible(page)
 })
 
-/** Read from the page, because browsers shorten September differently. */
+/** The day in the heading, such as "Mon, 4 Jan 2027". */
 const shownDate = (page: Page) => page.getByRole('heading', { name: /^\w{3}, \d/ }).innerText()
 
 /** Keeps the next booking's answer back until the returned function is called. */

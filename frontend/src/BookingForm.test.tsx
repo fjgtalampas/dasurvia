@@ -156,6 +156,15 @@ describe('BookingForm', () => {
     expect(screen.getByLabelText('Client')).toHaveDisplayValue('Client 1')
   })
 
+  it('drops the message once a detail changes, because it was about the old ones', async () => {
+    server.mockImplementation(async () => problem(409, 'slot_taken'))
+    await book()
+    await screen.findByRole('alert')
+    await user.selectOptions(screen.getByLabelText('Time'), '9:30 AM')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Time')).toBeValid()
+  })
+
   it.each([
     [problem(409, 'slot_taken'), 'Time', 'Ana already has a visit at that time. Choose another time.'],
     [problem(409, 'client_busy'), 'Client', 'Client 1 already has a visit at that time. Choose another time.'],

@@ -6,6 +6,7 @@ describe('dates', () => {
     ['2027-01-04', 'Mon, 4 Jan 2027'],
     ['2026-12-31', 'Thu, 31 Dec 2026'],
     ['2028-02-29', 'Tue, 29 Feb 2028'],
+    ['2027-09-06', 'Mon, 6 Sep 2027'],
   ])('shows %s as %s', (date, shown) => expect(showDate(date)).toBe(shown))
 
   it.each([

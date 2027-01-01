@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Each test normally takes about a second. Without the row locks the answers stay right, but requests wait behind
+ * Each test normally takes about a second. Without any row locks the answers stay right, but requests wait behind
  * deadlocks for minutes, so the time limit is part of the test.
  */
 @Timeout(30)
@@ -277,6 +278,35 @@ class BookingServiceTest {
         assertThat(clinic.appointments()).isEqualTo(ROUNDS);
     }
 
+    /**
+     * Section 7.4. The weaker lock used here lets a booking without its own client lock through, because the foreign key
+     * alone doesn't wait for it.
+     */
+    @Test
+    void aBookingLocksThePractitionerFirstAndThenWaitsForTheClient() throws Exception {
+        // Closed in reverse, so a failure here lets go of the client before it waits for the booking.
+        try (var threads = Executors.newSingleThreadExecutor();
+                var pool = TestDatabase.migratorPool("dasurvia");
+                var other = pool.getConnection();
+                var sql = other.createStatement()) {
+            other.setAutoCommit(false);
+            sql.execute("SELECT 1 FROM client WHERE id = '" + client(0) + "' FOR NO KEY UPDATE");
+            var booking = threads.submit(() -> book(request(clinic.ana(), client(0), NINE, HOUR)));
+            waitUntilSomeoneWaitsForALock(booking);
+
+            assertThat(booking.isDone()).as("booked without waiting for the client").isFalse();
+            assertThat(TestDatabase.asMigrator()
+                            .sql("SELECT id FROM practitioner WHERE id = ? FOR UPDATE SKIP LOCKED")
+                            .param(clinic.ana())
+                            .query(UUID.class)
+                            .list())
+                    .as("practitioners nobody has locked")
+                    .isEmpty();
+            other.commit();
+            assertCreated(booking.get());
+        }
+    }
+
     /** Another program locks in the wrong order. PostgreSQL stops the booking, and the second try works. */
     @RepeatedTest(2)
     void aDeadlockIsTriedAgainInsteadOfShownAsAnError() throws Exception {
@@ -290,7 +320,7 @@ class BookingServiceTest {
                 sql.execute("SET deadlock_timeout = '20s'");
                 sql.execute("SELECT 1 FROM client WHERE id = '" + client(0) + "' FOR UPDATE");
                 var booking = threads.submit(() -> book(request(clinic.ana(), client(0), NINE, HOUR)));
-                waitUntilSomeoneWaitsForALock();
+                waitUntilSomeoneWaitsForALock(booking);
                 sql.execute("SELECT 1 FROM practitioner WHERE id = '" + clinic.ana() + "' FOR UPDATE");
                 rude.commit();
                 assertCreated(booking.get());
@@ -300,8 +330,9 @@ class BookingServiceTest {
         assertThat(clinic.historyRecords()).isEqualTo(1);
     }
 
-    private static void waitUntilSomeoneWaitsForALock() throws InterruptedException {
-        while (TestDatabase.asMigrator()
+    private static void waitUntilSomeoneWaitsForALock(Future<?> booking) throws InterruptedException {
+        while (!booking.isDone()
+                && TestDatabase.asMigrator()
                         .sql("SELECT count(*) FROM pg_locks WHERE NOT granted")
                         .query(Long.class)
                         .single()

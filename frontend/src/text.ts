@@ -9,6 +9,7 @@ export const text = {
   loading: 'Loading the day…',
   empty: 'No visits on this day.',
   loadFailed: "The day couldn't be loaded.",
+  refreshFailed: "The list couldn't be refreshed, so it may be out of date.",
   tryAgain: 'Try again',
   bookVisit: 'Book a visit',
   bookVisitOn: (date: string) => `Book a visit on ${date}`,

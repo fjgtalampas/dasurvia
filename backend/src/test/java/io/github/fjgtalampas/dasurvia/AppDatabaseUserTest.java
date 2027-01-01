@@ -53,6 +53,39 @@ class AppDatabaseUserTest {
                 .isTrue();
     }
 
+    /** The whole list, so a right that no card asked for is noticed. A card that needs another one adds it here. */
+    @Test
+    void hasExactlyTheRightsTheCardsNeed() {
+        assertThat(TestDatabase.asMigrator()
+                        .sql(
+                                """
+                                WITH ours AS (
+                                  SELECT c.oid, c.relname, c.relacl FROM pg_class c
+                                  JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public'),
+                                granted AS (
+                                  SELECT relname AS what, acl.* FROM ours, aclexplode(relacl) acl
+                                  UNION ALL
+                                  SELECT relname || '.' || attname, acl.* FROM ours
+                                  JOIN pg_attribute ON attrelid = ours.oid, aclexplode(attacl) acl)
+                                SELECT privilege_type || ' ' || what FROM granted
+                                -- 0 is PUBLIC, which means every user.
+                                WHERE grantee IN (0, 'dasurvia_app'::regrole)
+                                """)
+                        .query(String.class)
+                        .list())
+                .containsExactlyInAnyOrder(
+                        "SELECT organization",
+                        "SELECT branch",
+                        "SELECT practitioner",
+                        "SELECT service",
+                        "SELECT client",
+                        "SELECT appointment",
+                        "INSERT appointment",
+                        "INSERT audit_event",
+                        "UPDATE practitioner.active",
+                        "UPDATE client.full_name");
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {
