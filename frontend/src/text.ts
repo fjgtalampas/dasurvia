@@ -13,8 +13,8 @@ export const text = {
   bookVisit: 'Book a visit',
   bookVisitOn: (date: string) => `Book a visit on ${date}`,
   bookableDays: (first: string, last: string) => `Visits can be booked from ${first} to ${last}.`,
-  booked: (visit: Appointment, times: string) =>
-    `Booked: ${visit.client.name} with ${visit.practitioner.name}, ${times}.`,
+  booked: (visit: Appointment, date: string, times: string) =>
+    `Booked: ${visit.client.name} with ${visit.practitioner.name} on ${date}, ${times}.`,
   clinicNotFound: 'Clinic not found',
   clinicNotFoundHelp: "It doesn't exist, or you can't use it. Check the address.",
   form: {

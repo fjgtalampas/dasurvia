@@ -15,10 +15,10 @@ type Props = {
   onBooked: (visit: Appointment) => void
   /** The list may be out of date, for example when someone else took the time. */
   onRefused: () => void
-  onCancel: () => void
+  onClose: () => void
 }
 
-export function BookingForm({ slug, branchId, date, options, onBooked, onRefused, onCancel }: Props) {
+export function BookingForm({ slug, branchId, date, options, onBooked, onRefused, onClose }: Props) {
   const [values, setValues] = useState({
     clientId: '',
     serviceId: '',
@@ -30,16 +30,24 @@ export function BookingForm({ slug, branchId, date, options, onBooked, onRefused
   const form = useRef<HTMLFormElement>(null)
   const sending = useRef(false)
   const lastRequest = useRef({ details: '', key: '' })
+  const details = { ...values, branchId, date, lengthMinutes: Number(values.lengthMinutes) }
 
   useEffect(() => form.current?.querySelector('select')?.focus(), [])
 
   const booking = useMutation({
-    mutationFn: ({ key, details }: { key: string; details: BookingInput }) => bookVisit(slug, key, details),
+    mutationFn: (sent: { key: string; details: BookingInput }) => bookVisit(slug, sent.key, sent.details),
     networkMode: 'always',
     retry: askAgain,
     retryDelay: 500,
-    onSuccess: onBooked,
-    onError: onRefused,
+    onSuccess: (visit, sent) => {
+      onBooked(visit)
+      // A late answer must not close a form that has been cancelled or changed since.
+      if (form.current && JSON.stringify(sent.details) === JSON.stringify(details)) onClose()
+    },
+    onError: () => {
+      // Not returned, or the message would wait for the list to refresh.
+      onRefused()
+    },
     onSettled: () => {
       sending.current = false
     },
@@ -52,12 +60,11 @@ export function BookingForm({ slug, branchId, date, options, onBooked, onRefused
     // A double click arrives before the page can show that it is busy.
     if (sending.current) return
     sending.current = true
-    const details = { ...values, branchId, date, lengthMinutes: Number(values.lengthMinutes) }
-    booking.mutate({ key: keyFor(details), details })
+    booking.mutate({ key: keyForDetails(), details })
   }
 
   /** The same details keep their key, so pressing Book again after a lost answer can't book twice (INV-06). */
-  function keyFor(details: BookingInput) {
+  function keyForDetails() {
     const written = JSON.stringify(details)
     if (lastRequest.current.details !== written) {
       lastRequest.current = { details: written, key: crypto.randomUUID() }
@@ -182,7 +189,7 @@ export function BookingForm({ slug, branchId, date, options, onBooked, onRefused
         </button>
         <button
           type="button"
-          onClick={onCancel}
+          onClick={onClose}
           className="h-11 rounded-md border border-stone-500 bg-white px-4 font-medium hover:bg-stone-100"
         >
           {text.form.cancel}

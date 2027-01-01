@@ -47,9 +47,13 @@ export function DayPage() {
   }
 
   function booked(visit: Appointment) {
-    setNews(text.booked(visit, showTimes(visit.startsAt, visit.endsAt)))
-    closeForm()
-    return cache.invalidateQueries({ queryKey: ['day', slug] })
+    // With its date, because the answer may arrive when another day is on the screen.
+    setNews(text.booked(visit, showDate(visit.startsAt.slice(0, 10)), showTimes(visit.startsAt, visit.endsAt)))
+    refreshDays()
+  }
+
+  function refreshDays() {
+    void cache.invalidateQueries({ queryKey: ['day', slug] })
   }
 
   return (
@@ -118,8 +122,8 @@ export function DayPage() {
           date={date}
           options={options.data}
           onBooked={booked}
-          onRefused={() => cache.invalidateQueries({ queryKey: ['day', slug] })}
-          onCancel={closeForm}
+          onRefused={refreshDays}
+          onClose={closeForm}
         />
       )}
     </main>

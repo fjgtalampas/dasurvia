@@ -542,6 +542,8 @@ sequenceDiagram
 
 If the answer is lost on the way back, the page sends the same request key again and gets the same appointment. If that appointment has since been moved or cancelled, the answer shows it as it is now. A retry never creates it again and adds no history record. The date rules run after the key lookup for the same reason: a booking made just before midnight must still be found by a retry just after it.
 
+**The page waits 10 seconds for an answer.** A lost connection is tried again by itself, twice. After a full 10 seconds it isn't: the page says so, and pressing Book again sends the same key. An answer that arrives late is still reported, with its date, but it never closes a form that was cancelled or changed since.
+
 **After any database error, the transaction is finished.** PostgreSQL refuses every later statement in it (`25P02`). So each retry or second look starts a new transaction, sets the clinic again, and sits outside the method that failed.
 
 ### 7.4 The booking table, tested

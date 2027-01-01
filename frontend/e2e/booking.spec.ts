@@ -14,7 +14,9 @@ test('a booking appears in the list with its usual length, or the length I choos
   await expect(day.form.getByLabel('Length in minutes')).toHaveValue('60')
   await day.submit()
 
-  await expect(day.page.getByRole('status')).toHaveText('Booked: Client 1 with Ana, 9:00 – 10:00 AM.')
+  await expect(day.page.getByRole('status')).toHaveText(
+    `Booked: Client 1 with Ana on ${await shownDate(day.page)}, 9:00 – 10:00 AM.`,
+  )
   await expect(day.visits).toHaveCount(1)
   await expect(day.visits.first()).toContainText('9:00 – 10:00 AM')
   await expect(day.visits.first()).toContainText('Client 1')
@@ -81,22 +83,81 @@ test('a lost answer or a double click never books twice', async ({ day, page }) 
   expect(new Set(keys).size).toBe(1)
 })
 
-test('when the server stays silent, the page says so and pressing Book again is safe', async ({ day, page }) => {
+test('when every answer is lost, the page says so and pressing Book again is safe', async ({ day, page }) => {
   await day.open()
   await day.openForm()
   await day.fill({ client: 'Client 1', service: 'Therapy', with: 'Ana', time: '9:00 AM' })
-  let silent = true
+  let losing = true
   await page.route(api, async (route) => {
-    if (route.request().method() !== 'POST' || !silent) return route.fallback()
+    if (route.request().method() !== 'POST' || !losing) return route.fallback()
     await route.fetch()
     return route.abort()
   })
   await day.submit()
   await expect(page.getByRole('alert')).toContainText("won't be booked twice", { timeout: 10_000 })
 
-  silent = false
+  losing = false
   await day.submit()
   await expect(day.visits).toHaveCount(1)
+})
+
+test('when the server hangs, the page says so and pressing Book again is safe', async ({ day, page }) => {
+  test.setTimeout(40_000)
+  await day.open()
+  await day.openForm()
+  await day.fill({ client: 'Client 1', service: 'Therapy', with: 'Ana', time: '9:00 AM' })
+  let hanging = true
+  await page.route(api, async (route) => {
+    if (!hanging) return route.fallback()
+    // The booking is saved, but the page never hears about it.
+    if (route.request().method() === 'POST') await route.fetch()
+  })
+  await day.submit()
+  await expect(day.form.getByRole('alert')).toContainText("won't be booked twice", { timeout: 15_000 })
+  // The list was asked for again, and that hangs too.
+  await expect(page.getByText("The day couldn't be loaded.")).toBeVisible({ timeout: 15_000 })
+
+  hanging = false
+  await day.submit()
+  await expect(day.visits).toHaveCount(1)
+})
+
+test('a late answer leaves the next form alone', async ({ day, page }) => {
+  await day.open()
+  await day.openForm()
+  await day.fill({ client: 'Client 1', service: 'Therapy', with: 'Ana', time: '9:00 AM' })
+  const answer = await holdBooking(page)
+  await day.submit()
+  await day.form.getByRole('button', { name: 'Cancel' }).click()
+  await day.openForm()
+  await day.fill({ client: 'Client 2', service: 'Assessment', with: 'Ben', time: '11:00 AM' })
+  answer()
+
+  await expect(page.getByRole('status')).toContainText('Booked: Client 1 with Ana')
+  await expect(day.visits).toHaveCount(1)
+  await expect(day.form.getByLabel('Client').locator('option:checked')).toHaveText('Client 2')
+  await expect(day.form.getByLabel('Time').locator('option:checked')).toHaveText('11:00 AM')
+  await day.submit()
+  await expect(day.visits).toHaveCount(2)
+  await expect(day.form).toBeHidden()
+})
+
+test('a late answer says which day was booked when I have moved on', async ({ day, page }) => {
+  await day.open()
+  await day.openForm()
+  await day.fill({ client: 'Client 1', service: 'Therapy', with: 'Ana', time: '9:00 AM' })
+  const bookedDate = await shownDate(page)
+  const answer = await holdBooking(page)
+  await day.submit()
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await expect(page.getByRole('heading', { name: bookedDate, exact: true })).toBeHidden()
+  answer()
+
+  await expect(page.getByRole('status')).toHaveText(
+    `Booked: Client 1 with Ana on ${bookedDate}, 9:00 – 10:00 AM.`,
+  )
+  await expect(day.form).toBeVisible()
+  await expect(page.getByText('No visits on this day.')).toBeVisible()
 })
 
 /** Accept when 10. */
@@ -229,6 +290,21 @@ test('another clinic looks like one that does not exist', async ({ day, page }) 
   await expect(page.getByRole('heading', { name: 'Clinic not found' })).toBeVisible()
   await expectAccessible(page)
 })
+
+/** Read from the page, because browsers shorten September differently. */
+const shownDate = (page: Page) => page.getByRole('heading', { name: /^\w{3}, \d/ }).innerText()
+
+/** Keeps the next booking's answer back until the returned function is called. */
+async function holdBooking(page: Page) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(api, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await held
+    return route.fallback()
+  })
+  return release
+}
 
 async function expectAccessible(page: Page) {
   const result = await new AxeBuilder({ page })
